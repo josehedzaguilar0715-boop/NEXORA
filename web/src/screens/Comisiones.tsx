@@ -22,6 +22,22 @@ export function Comisiones({ me }: { me: Me }) {
   const [ok, setOk] = useState('')
   const [busy, setBusy] = useState('')
   useEffect(() => { api<any>('GET', `/reports/commissions?from=${from}&to=${to}`).then((r) => setRows(r.staff)).catch((e) => setErr(e.message)) }, [from, to])
+  const [open, setOpen] = useState('')
+  const [detail, setDetail] = useState<{ items: any[]; tips: any[] } | null>(null)
+  const verDetalle = async (id: string) => {
+    if (open === id) { setOpen(''); return }
+    setOpen(id); setDetail(null)
+    try { setDetail(await api<any>('GET', `/staff-payouts/pending/${id}/items`)) } catch (e) { setErr((e as Error).message) }
+  }
+  const preset = (k: 'hoy' | 'semana' | 'quincena' | 'mes') => {
+    const t = today(); const d = new Date(`${t}T12:00:00`)
+    const f = (x: Date) => new Intl.DateTimeFormat('en-CA').format(x)
+    if (k === 'hoy') setFrom(t)
+    else if (k === 'semana') { const x = new Date(d); x.setDate(d.getDate() - ((d.getDay() + 6) % 7)); setFrom(f(x)) }
+    else if (k === 'quincena') setFrom(t.slice(0, 8) + (d.getDate() <= 15 ? '01' : '16'))
+    else setFrom(t.slice(0, 8) + '01')
+    setTo(t)
+  }
   const loadPay = () => Promise.all([
     api<any>('GET', '/staff-payouts/pending').then((r) => setPending(r.staff)),
     api<any>('GET', '/staff-payouts').then((r) => setPaid(r.payouts)),
@@ -53,17 +69,33 @@ export function Comisiones({ me }: { me: Me }) {
       {pending && pending.length > 0 && <section className="card">
         <h2>{manager ? 'Por pagar' : 'Lo que te deben'}</h2>
         <div className="table-wrap"><table className="list">
-          <thead><tr><th>Persona</th>{comm && <th className="num">Comisión</th>}{tips && <th className="num hide-sm">Propinas</th>}<th className="num">Total</th>{manager && <th></th>}</tr></thead>
+          <thead><tr><th>Persona</th>{comm && <th className="num">Comisión</th>}{tips && <th className="num hide-sm">Propinas</th>}<th className="num">Total</th></tr></thead>
           <tbody>{pending.map((r) => <tr key={r.staffId}>
-            <td>{r.name}{r.adjustments < 0 && <><br /><small className="muted">− {mxn(-r.adjustments)} de ventas canceladas</small></>}</td>
+            <td>{r.name}<br /><small className="muted">{r.services} {r.services === 1 ? 'servicio' : 'servicios'}</small><div className="row" style={{ gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+              {manager && (r.amount > 0 ? <button className="primary" disabled={busy === r.staffId} onClick={() => pay(r)} style={{ whiteSpace: 'nowrap' }}>Pagar</button> : <small className="muted">Se descuenta del siguiente pago</small>)}
+              <button className="link" style={{ whiteSpace: 'nowrap' }} onClick={() => void verDetalle(r.staffId)}>{open === r.staffId ? 'Ocultar detalle' : 'Ver detalle'}</button>
+            </div>{r.adjustments < 0 && <><br /><small className="muted">− {mxn(-r.adjustments)} de ventas canceladas</small></>}</td>
             {comm && <td className="num">{mxn(r.commission)}</td>}{tips && <td className="num hide-sm">{mxn(r.tips)}</td>}
             <td className="num"><b>{mxn(r.amount)}</b></td>
-            {manager && <td className="num">{r.amount > 0 ? <button className="primary" disabled={busy === r.staffId} onClick={() => pay(r)}>Pagar</button> : <small className="muted">Se descuenta del siguiente</small>}</td>}
           </tr>)}</tbody>
         </table></div>
+        {open && <div className="card" style={{ marginTop: 8 }}>
+          <h3>Detalle de lo pendiente de {pending?.find((x) => x.staffId === open)?.name}</h3>
+          {!detail ? <p className="muted">Cargando…</p> : <div className="table-wrap"><table className="list">
+            <thead><tr><th>Cuándo</th><th>Qué</th><th className="num hide-sm">Base</th><th className="num hide-sm">%</th><th className="num">Comisión</th></tr></thead>
+            <tbody>
+              {detail.items.map((i) => <tr key={i.id}><td className="nowrap">{when(i.at)}</td><td>{i.description}</td><td className="num hide-sm">{mxn(i.base)}</td><td className="num hide-sm">{i.rateBp / 100}%</td><td className="num">{mxn(i.amount)}</td></tr>)}
+              {detail.tips.map((t) => <tr key={t.id}><td className="nowrap">{when(t.at)}</td><td>Propina</td><td className="hide-sm" /><td className="hide-sm" /><td className="num">{mxn(t.amount)}</td></tr>)}
+              {detail.items.length === 0 && detail.tips.length === 0 && <tr><td colSpan={5} className="muted">Nada pendiente.</td></tr>}
+            </tbody>
+          </table></div>}
+        </div>}
       </section>}
       <section className="card">
         <h2>{!comm ? 'Propinas' : tips ? 'Comisiones y propinas' : 'Comisiones'}</h2>
+        <div className="chips" role="group" aria-label="Periodo">
+          {([['hoy', 'Hoy'], ['semana', 'Esta semana'], ['quincena', 'Esta quincena'], ['mes', 'Este mes']] as const).map(([k, l]) => <button key={k} className="chip" onClick={() => preset(k)}>{l}</button>)}
+        </div>
         <div className="row"><label>Desde<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label><label>Hasta<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label></div>
         <div className="table-wrap"><table className="list">
           <thead><tr><th>Persona</th>{comm && <><th className="num hide-sm">Vendido</th><th className="num">Comisión</th></>}{tips && <th className="num">Propinas</th>}</tr></thead>

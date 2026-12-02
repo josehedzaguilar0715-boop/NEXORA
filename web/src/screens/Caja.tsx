@@ -77,8 +77,10 @@ export function Caja({ me }: { me: Me }) {
   const [held, setHeld] = useState<Held[]>(cache.get<Held[]>('held', []))
   const withStaff = hasGiro(me, 'barberia', 'unas', 'perfumeria')
   const [staff, setStaff] = useState<{ id: string; name: string }[]>([])
-  const [staffId, setStaffId] = useState('')
-  useEffect(() => { if (withStaff) api<any>('GET', hasGiro(me, 'barberia', 'unas') ? '/agenda/staff' : '/staff/sellers').then((r) => setStaff((r.staff ?? r.users).filter((x: any) => x.active !== false))).catch(() => {}) }, [])
+  // Quien atendió: '' = todavía no se elige, 'none' = sin comisión a propósito. Un barbero que entra con su usuario ya queda elegido.
+  const yo = me.user.role === 'staff' ? me.user.id : ''
+  const [staffId, setStaffId] = useState(yo)
+  useEffect(() => { if (withStaff) api<any>('GET', '/staff/sellers').then((r) => setStaff((r.staff ?? r.users).filter((x: any) => x.active !== false))).catch(() => {}) }, [])
   const [msg, setMsg] = useState('')
   const search = useRef<HTMLInputElement>(null)
   const fiadoOk = can(me, 'customers_credit') && hasGiro(me, ...FIADO_GIROS)
@@ -170,7 +172,7 @@ export function Caja({ me }: { me: Me }) {
     const m = code.match(/^\s*(\d+(?:[.,]\d+)?)\s*\*\s*(.*)$/)
     const qty = m ? Number(m[1]!.replace(',', '.')) : 1
     const t = (m ? m[2]! : code).trim()
-    if (!t) { if (cart.length && code === q) setModal({ kind: 'cobro' }); return }
+    if (!t) { if (cart.length && code === q) abrirCobro(); return }
     const byCode = sellable.find((p) => p.barcode === t)
     if (byCode) return add(byCode, undefined, qty)
     for (const p of sellable) {
@@ -183,7 +185,9 @@ export function Caja({ me }: { me: Me }) {
 
   const setQtyTo = (key: string, n: number) => setCart((c) => c.flatMap((l) => (l.key !== key ? [l] : n <= 0 ? [] : [{ ...l, quantity: n }])))
   const removeLine = (key: string) => { setCart((c) => c.filter((l) => l.key !== key)); setSelLine(null) }
-  const reset = () => { setCart([]); setDiscount(null); setCustomer(null); setStaffId(''); setMsg(''); setSelLine(null) }
+  /** Antes de cobrar un servicio hay que saber quién lo hizo, para que su comisión salga sola. */
+  const abrirCobro = () => { if (withStaff && staff.length > 0 && staffId === '' && cart.some((l) => l.serviceId)) { setMsg('Toca quién atendió (o «Nadie») para que se calcule su comisión.'); return } setMsg(''); setModal({ kind: 'cobro' }) }
+  const reset = () => { setCart([]); setDiscount(null); setCustomer(null); setStaffId(yo); setMsg(''); setSelLine(null) }
 
   const hold = () => {
     if (!cart.length) return setModal({ kind: 'espera' })
@@ -204,7 +208,7 @@ export function Caja({ me }: { me: Me }) {
       id, shiftId: shift!.id, paymentMethod: method, createdAt: new Date().toISOString(),
       items: cart.map((l) => (l.serviceId ? { serviceId: l.serviceId, quantity: l.quantity } : l.free ? { description: l.name, quantity: l.quantity, unitPrice: l.unitPrice } : { productId: l.productId, presentationId: l.presentationId, ...(l.amount !== undefined ? { amount: l.amount } : { quantity: l.quantity }) })),
       ...(discount ? { discount: discount.amount, authCode: discount.code } : {}),
-      ...(staffId ? { staffId } : {}),
+      ...(staffId && staffId !== 'none' ? { staffId } : {}),
       ...(customer && !extra.customerId ? { customerId: customer.id } : {}),
       ...extra,
     }
@@ -255,7 +259,7 @@ export function Caja({ me }: { me: Me }) {
         F7: () => { if (can(me, 'open_close_cash')) setModal({ kind: 'mov' }) },
         F8: () => setModal({ kind: 'libre' }),
         F9: () => setModal({ kind: 'ventas' }),
-        F10: () => { if (cart.length) setModal({ kind: 'cobro' }) },
+        F10: () => { if (cart.length) abrirCobro() },
       }
       if (act[e.key]) { e.preventDefault(); act[e.key]!(); return }
       if (e.key === 'Escape') { if (q) setQ(''); else if (cart.length) setModal({ kind: 'cancelar' }); return }
@@ -281,6 +285,14 @@ export function Caja({ me }: { me: Me }) {
   })
 
   if (!loaded && !shift) return <p className="muted">Cargando caja…</p>
+  // Quien no puede abrir caja (p. ej. un barbero) no ve un formulario que le va a fallar: se le explica cómo funciona.
+  if (!shift && me.user.role !== 'owner' && !can(me, 'open_close_cash')) return (
+    <div className="card stack" style={{ maxWidth: 560 }}>
+      <h2>La caja está cerrada</h2>
+      <p>Los cobros los hace quien tiene la caja abierta; ahí se elige tu nombre y <b>tu comisión se calcula sola</b>.</p>
+      {can(me, 'view_commissions') && <p><a className="btn primary" href="#/comisiones">Ver lo que llevo ganado</a></p>}
+    </div>
+  )
   if (!shift) return <OpenShift meals={hasGiro(me, 'comedor')} onOpen={(s) => { setShift(s); cache.set('shift', s) }} />
 
   const K = ({ k }: { k: string }) => <kbd>{k}</kbd>
@@ -289,7 +301,7 @@ export function Caja({ me }: { me: Me }) {
         <div className="quick-grid">
           <div className="card-head"><h3>{services.length ? 'Servicios y productos' : 'Productos más vendidos'}</h3><span className="muted small">toca para agregar</span></div>
           <div className="results">
-            {services.slice(0, 12).map((sv) => <button key={sv.id} onClick={() => addService(sv)}>{sv.name}<small>{mxn(sv.price)}{sv.durationMin ? ` · ${sv.durationMin} min` : ''}</small></button>)}
+            {services.map((sv) => <button key={sv.id} onClick={() => addService(sv)}>{sv.name}<small>{mxn(sv.price)}{sv.durationMin ? ` · ${sv.durationMin} min` : ''}</small></button>)}
             {favorites.map((p) => <button key={p.id} onClick={() => add(p)}>{p.name}<small>{mxn(p.price)} / {unitLabel(p.unit)}{p.stock !== undefined ? ` · hay ${p.stock}` : ''}</small></button>)}
             <button onClick={() => setModal({ kind: 'libre' })}>➕ Artículo común<small>escribe descripción y precio</small></button>
           </div>
@@ -355,14 +367,22 @@ export function Caja({ me }: { me: Me }) {
           }}>⭐ Dar sello</button>}
           {held.length > 0 && <button className="chip" onClick={() => setModal({ kind: 'espera' })}>⏸ En espera: {held.length}</button>}
         </div>
-        {withStaff && <label>¿Quién atendió?<select value={staffId} onChange={(e) => setStaffId(e.target.value)}><option value="">— Nadie (sin comisión) —</option>{staff.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+        {withStaff && staff.length > 0 && (
+          <div className="atendio" role="group" aria-label="¿Quién atendió?">
+            <span className="muted small">¿Quién atendió? <b>(para su comisión)</b></span>
+            <div className="chips">
+              {staff.map((x) => <button key={x.id} type="button" className={`chip${staffId === x.id ? ' on' : ''}`} aria-pressed={staffId === x.id} onClick={() => setStaffId(x.id)}>{x.id === me.user.id ? 'Yo' : x.name}</button>)}
+              <button type="button" className={`chip${staffId === 'none' ? ' on' : ''}`} aria-pressed={staffId === 'none'} onClick={() => setStaffId('none')}>Nadie</button>
+            </div>
+          </div>
+        )}
         <div className="pos-total">
           <span className="muted">{items} {items === 1 ? 'artículo' : 'artículos'}</span>
           {discount && <span className="muted">Subtotal {mxn(subtotal)} · descuento {mxn(-discount.amount)}</span>}
           <div className="total" data-testid="total">{mxn(total)}</div>
         </div>
         {msg && <p className={msg.startsWith('Venta puesta') ? 'okmsg' : 'error'}>{msg}</p>}
-        <button className="primary big cobrar" disabled={!cart.length} onClick={() => setModal({ kind: 'cobro' })}>Cobrar <K k={KEYS.cobrar} /></button>
+        <button className="primary big cobrar" disabled={!cart.length} onClick={abrirCobro}>Cobrar <K k={KEYS.cobrar} /></button>
         <div className="pos-actions">
           <h4 className="pos-group">Esta venta</h4>
           <button onClick={hold}>{cart.length ? 'Poner en espera' : 'Ventas en espera'} <K k={KEYS.espera} /></button>

@@ -30,8 +30,22 @@ payouts.get('/staff-payouts/pending', requirePerm('view_commissions', 'cancel_di
   const staff = (isManager(u)
     ? db.prepare('SELECT id, name FROM users WHERE business_id = ? ORDER BY name').all(u.business_id)
     : db.prepare('SELECT id, name FROM users WHERE id = ?').all(u.id)) as { id: string; name: string }[]
-  const rows = staff.map((s) => ({ staffId: s.id, name: s.name, ...pendingFor(db, u.business_id, s.id) })).filter((r) => r.commission || r.tips || r.adjustments)
+  const rows = staff.map((s) => ({ staffId: s.id, name: s.name, ...pendingFor(db, u.business_id, s.id), services: (db.prepare("SELECT COUNT(*) n FROM sale_commissions WHERE business_id = ? AND staff_id = ? AND status = 'vigente' AND payout_id IS NULL").get(u.business_id, s.id) as { n: number }).n })).filter((r) => r.commission || r.tips || r.adjustments)
   return c.json({ staff: rows })
+})
+
+/** El detalle de lo que se va a pagar: cada servicio o producto, su base, el porcentaje y la comisión. Sirve para enseñarle al barbero de dónde sale su dinero. */
+payouts.get('/staff-payouts/pending/:staffId/items', requirePerm('view_commissions', 'cancel_discount'), (c) => {
+  const { db } = c.get('deps')
+  const u = c.get('session').user
+  const staffId = c.req.param('staffId')
+  if (!isManager(u) && staffId !== u.id) throw forbidden('Solo puedes ver tus propias comisiones.')
+  if (!db.prepare('SELECT 1 FROM users WHERE id = ? AND business_id = ?').get(staffId, u.business_id)) throw bad('Esa persona no es de este negocio.')
+  const items = db.prepare(`SELECT x.id, x.created_at AS at, COALESCE(i.description, 'Venta') AS description, x.base, x.rate_bp AS rateBp, x.amount
+    FROM sale_commissions x LEFT JOIN sale_items i ON i.id = x.sale_item_id
+    WHERE x.business_id = ? AND x.staff_id = ? AND x.status = 'vigente' AND x.payout_id IS NULL ORDER BY x.created_at DESC LIMIT 500`).all(u.business_id, staffId)
+  const tips = db.prepare("SELECT id, created_at AS at, amount, method FROM tips WHERE business_id = ? AND staff_id = ? AND status = 'vigente' AND payout_id IS NULL ORDER BY created_at DESC LIMIT 200").all(u.business_id, staffId)
+  return c.json({ items, tips })
 })
 
 payouts.get('/staff-payouts', requirePerm('view_commissions', 'cancel_discount'), (c) => {

@@ -22,13 +22,17 @@ export function Inicio({ me }: { me: Me }) {
 
 function MiDia({ me }: { me: Me }) {
   const [d, setD] = useState<any>(null)
+  const [mine, setMine] = useState<{ amount: number; services: number } | null>(null)
+  const verCom = can(me, 'view_commissions')
+  useEffect(() => { if (!verCom) return; const l = () => api<any>('GET', '/staff-payouts/pending').then((r) => setMine(r.staff.find((x: any) => x.staffId === me.user.id) ?? { amount: 0, services: 0 })).catch(() => {}); void l(); return everyVisible(l, 30_000) }, [])
   useEffect(() => { const l = () => api<any>('GET', '/dashboard/mine').then(setD).catch(() => {}); void l(); return everyVisible(l, 30_000) }, [])
   return (
     <div>
       <div className="dash-head"><div><h1>Hola, {me.user.name.split(' ')[0]}</h1><p className="muted" style={{ marginTop: -6 }}>{me.business.name} · Mi día</p></div><div className="dash-status"><Clock /></div></div>
       <div className="dash-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 14 }}>
         <div className="card dkpi"><div className="dkpi-top"><span className="dkpi-label">Mis ventas de hoy</span></div><div className="dkpi-value pos">{d ? mxn(d.total) : '—'}</div><div className="dkpi-sub">{d ? `${d.tickets} ${d.tickets === 1 ? 'venta' : 'ventas'}` : ''}</div></div>
-        <div className="card dkpi"><div className="dkpi-top"><span className="dkpi-label">Mi caja</span></div><div className="dkpi-value">{d?.shift ? 'Abierta' : 'Cerrada'}</div><div className="dkpi-sub">{d?.shift ? `Fondo ${mxn(d.shift.openingFloat)}` : 'Abre tu caja en «Caja» para vender'}</div></div>
+        {verCom && <a className="card dkpi" href="#/comisiones" style={{ textDecoration: 'none', color: 'inherit' }}><div className="dkpi-top"><span className="dkpi-label">Lo que llevo ganado</span></div><div className="dkpi-value pos">{mine ? mxn(mine.amount) : '—'}</div><div className="dkpi-sub">{mine ? `${mine.services} ${mine.services === 1 ? 'servicio' : 'servicios'} sin pagar · toca para ver el detalle` : ''}</div></a>}
+        <div className="card dkpi"><div className="dkpi-top"><span className="dkpi-label">Mi caja</span></div><div className="dkpi-value">{d?.shift ? 'Abierta' : 'Cerrada'}</div><div className="dkpi-sub">{d?.shift ? `Fondo ${mxn(d.shift.openingFloat)}` : can(me, 'open_close_cash') ? 'Abre tu caja en «Caja» para vender' : 'La abre quien cobra; tu comisión se calcula sola'}</div></div>
       </div>
       <section className="card"><h2>Mis últimas ventas</h2>
         {d?.recent?.length ? d.recent.map((s: any) => <div key={s.id} className="info-row"><span>#{s.folio} · {hora(s.createdAt)}{s.status === 'cancelada' ? ' · cancelada' : ''}</span><b>{mxn(s.total)}</b></div>) : <p className="muted">Todavía no has vendido hoy.</p>}

@@ -374,13 +374,23 @@ function Comisiones({ me }: { me: Me }) {
     })().catch(() => {})
   }, [])
   const upd = (i: number, k: string, v: string) => setRules(rules.map((r, j) => (j === i ? { ...r, [k]: v, ...(k === 'targetType' ? { targetId: '' } : {}) } : r)))
+  const rateOf = (staffId: string) => rules.find((r) => r.targetType === 'all' && r.staffId === staffId)?.rate ?? ''
+  const setRate = (staffId: string, v: string) => setRules([...rules.filter((r) => !(r.targetType === 'all' && r.staffId === staffId)), ...(v === '' ? [] : [{ staffId, targetType: 'all', targetId: '', rate: v }])])
   const choices = (t: string): { id: string; name: string }[] => (t === 'brand' ? [...new Set(opts.product.map((p: any) => p.attrs?.brand).filter(Boolean))].map((b) => ({ id: b as string, name: b as string })) : (opts as any)[t] ?? [])
   return (
     <section className="card">
       <h2>Comisiones</h2>
       <p className="muted">Sin reglas no hay comisión. La regla más específica gana (por persona y por servicio antes que «todo»). Los cambios aplican a ventas nuevas.</p>
+      <h3>Lo normal: un porcentaje por persona</h3>
+      <p className="muted small">Escribe cuánto gana cada quien de lo que atiende (ej. 40). El sistema lo calcula solo en cada venta y en «Comisiones» ves lo que toca pagar, sin hacer cuentas. Si dejas vacío a alguien, se usa el porcentaje de «Todos».</p>
+      <div className="table-wrap"><table className="list"><tbody>
+        <tr><td><b>Todos</b><br /><small className="muted">si no tienen uno propio</small></td><td className="num"><input aria-label="Porcentaje para todos" inputMode="decimal" value={rateOf('')} onChange={(e) => setRate('', e.target.value)} style={{ width: '5em' }} /> %</td></tr>
+        {staff.map((s) => <tr key={s.id}><td>{s.name}</td><td className="num"><input aria-label={`Porcentaje de ${s.name}`} inputMode="decimal" placeholder={rateOf('') || '—'} value={rateOf(s.id)} onChange={(e) => setRate(s.id, e.target.value)} style={{ width: '5em' }} /> %</td></tr>)}
+      </tbody></table></div>
+      <h3>Reglas especiales</h3>
+      <p className="muted small">Solo si algún servicio, producto o categoría paga distinto.</p>
       <div className="table-wrap"><table className="list"><thead><tr><th>Quién</th><th>Sobre qué</th><th>Cuál</th><th className="num">%</th><th /></tr></thead><tbody>
-        {rules.map((r, i) => (
+        {rules.map((r, i) => r.targetType === 'all' ? null : (
           <tr key={i}>
             <td><select value={r.staffId} onChange={(e) => upd(i, 'staffId', e.target.value)}><option value="">Todos</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></td>
             <td><select value={r.targetType} onChange={(e) => upd(i, 'targetType', e.target.value)}>{Object.entries(TARGET).filter(([k]) => k !== 'brand' || hasGiro(me, 'perfumeria')).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
@@ -389,9 +399,9 @@ function Comisiones({ me }: { me: Me }) {
             <td><button className="mini" onClick={() => setRules(rules.filter((_, j) => j !== i))}>Quitar</button></td>
           </tr>
         ))}
-        {rules.length === 0 && <tr><td colSpan={5} className="muted">Sin reglas todavía.</td></tr>}
+        {rules.every((r) => r.targetType === 'all') && <tr><td colSpan={5} className="muted">Sin reglas especiales.</td></tr>}
       </tbody></table></div>
-      <p><button onClick={() => setRules([...rules, { staffId: '', targetType: 'all', targetId: '', rate: '30' }])}>+ Agregar regla</button></p>
+      <p><button onClick={() => setRules([...rules, { staffId: '', targetType: 'service', targetId: '', rate: '30' }])}>+ Agregar regla</button></p>
       {view}
       <p><button className="primary" onClick={run(() => api('PUT', '/commission-rules', { rules: rules.map((r) => ({ staffId: r.staffId || null, targetType: r.targetType, targetId: r.targetType === 'all' ? null : r.targetId || null, rateBp: Math.round(Number(r.rate) * 100) || 0 })) }), 'Comisiones guardadas.')}>Guardar comisiones</button></p>
     </section>
