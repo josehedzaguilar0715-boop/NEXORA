@@ -12,6 +12,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Las pruebas de exportación validan los archivos con herramientas ajenas (lector de Excel y de PDF).
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils python3-openpyxl
       - run: npm run typecheck
       - run: npx vitest run
       - run: npm run build
