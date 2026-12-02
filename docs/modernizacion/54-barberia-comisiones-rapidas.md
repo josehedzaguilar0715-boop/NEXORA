@@ -18,3 +18,14 @@ Acceso del barbero: entra con **usuario y contraseña** (sin código de negocio;
 Pruebas: `test/comisiones-barberia.test.ts` (login sin código, comisión automática 50 %/40 %, detalle, aislamiento entre barberos, lista de la caja). Revisado en navegador (celular) con datos de prueba.
 
 Prueba extra: `barbero con permiso de caja` (abre, cobra servicios suyos y de otro, comisión 40 %, corte cuadra, 403 al pagar comisiones y al ver el turno de otro) y recorrido en navegador (celular): login → abrir caja → «Yo» elegido → cobrar → comisión $60.00.
+
+## Publicación (autorizada por el dueño)
+
+| Dato | Valor |
+|---|---|
+| Commit | `56c5c8b7070c54bc48532c2eec8f005f64342c32` (rama `comisiones-barberia`) |
+| Worker | `nexora` (producción) |
+| Version ID | `b57caa77-3208-4a40-8fd0-ada37ca7da1b` |
+| Reversión | `2971a08b-b7c7-404f-bef3-a8a9037a94b8` |
+| Bindings | Durable Object `NEXORA`, KV `BACKUPS` `c8d9a9b0…`; cron `17 9 * * *` intacto |
+| Verificación | workflow «Verificar despliegue»: éxito; 367 pruebas en verde antes de publicar |
