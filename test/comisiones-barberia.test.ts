@@ -54,3 +54,35 @@ describe('barbería: servicios rápidos, comisión sin cuentas y acceso de barbe
     expect(sellers).toEqual(expect.arrayContaining([juan.id, pepe.id]))
   })
 })
+
+describe('barbero con permiso de caja (autorizado por el dueño)', () => {
+  it('abre su caja, cobra a su nombre, la comisión sale sola, cierra su corte y no ve lo de otros', async () => {
+    const { s, T, juan, pepe, corte, barba } = await fenix()
+    await s.call('PUT', '/commission-rules', { token: T, body: { rules: [{ targetType: 'all', rateBp: 4000 }] } })
+    // Sin permiso, no puede abrir caja.
+    expect((await s.call('POST', '/shifts/open', { token: juan.token, body: { openingFloat: 0 } })).status).toBe(403)
+    // El dueño le autoriza «Abrir y cerrar caja».
+    const perms = ['sell', 'view_commissions', 'open_close_cash']
+    expect((await s.call('PATCH', `/users/${juan.id}`, { token: T, body: { permissions: perms } })).status).toBe(200)
+    const turno = await s.call('POST', '/shifts/open', { token: juan.token, body: { openingFloat: 20000 } })
+    expect(turno.status).toBe(201)
+    const sh = turno.json.shift
+    const cobra = (token: string, staffId: string, items: object[], method = 'efectivo') => s.call('POST', '/sales', { token, body: { id: s.uuid(), shiftId: sh.id, paymentMethod: method, staffId, items } })
+    // Juan cobra un corte y una barba suyos, y un corte de Pepe.
+    expect((await cobra(juan.token, juan.id, [{ serviceId: corte.id, quantity: 1 }, { serviceId: barba.id, quantity: 1 }])).status).toBe(201)
+    expect((await cobra(juan.token, pepe.id, [{ serviceId: corte.id, quantity: 1 }], 'tarjeta')).status).toBe(201)
+    const pend = (await s.call('GET', '/staff-payouts/pending', { token: T })).json.staff
+    expect(pend.find((x: any) => x.name === 'juan')).toMatchObject({ commission: 9200, services: 2 })   // 40 % de 230.00
+    expect(pend.find((x: any) => x.name === 'pepe')).toMatchObject({ commission: 6000, services: 1 })   // 40 % de 150.00
+    // Su Inicio: sus ventas y su caja abierta.
+    const mine = (await s.call('GET', '/dashboard/mine', { token: juan.token })).json
+    expect(mine.shift).toBeTruthy(); expect(mine.tickets).toBe(2); expect(mine.total).toBe(38000)
+    // Cierra su corte: 200 de fondo + 230 en efectivo (lo de tarjeta no entra al cajón).
+    const z = await s.call('POST', `/shifts/${sh.id}/close`, { token: juan.token, body: { countedCash: 43000 } })
+    expect(z.status).toBe(200); expect(z.json.difference).toBe(0)
+    // No puede pagar comisiones ni ver el turno de otro.
+    expect((await s.call('POST', '/staff-payouts', { token: juan.token, body: { staffId: juan.id, method: 'efectivo' } })).status).toBe(403)
+    const otro = (await s.call('POST', '/shifts/open', { token: T, body: { openingFloat: 0 } })).json.shift
+    expect((await s.call('GET', `/shifts/${otro.id}`, { token: juan.token })).status).toBe(403)
+  })
+})

@@ -13,6 +13,8 @@ Sin migraciones; sin cambios de roles, permisos, planes ni precios. Ya existían
 | `GET /staff-payouts/pending/:staffId/items` (dueño/encargado: de cualquiera; barbero: solo lo suyo, 403 con compañeros) | API |
 | «Lo que llevo ganado» en el Inicio del barbero; mensaje claro si no puede abrir caja | Inicio, Caja |
 
-Acceso del barbero: entra con **usuario y contraseña** (sin código de negocio; si hay usuarios repetidos entre negocios se usa el código). Con el puesto «Barbero» actual (permisos `sell` + `view_commissions`) **no puede abrir caja**, así que no cobra por su cuenta: ve sus comisiones, su agenda y su detalle. Dar «Abrir y cerrar caja» a un barbero es decisión del dueño (Personal) y cambia el alcance de ese usuario; no se modificó la plantilla.
+Acceso del barbero: entra con **usuario y contraseña** (sin código de negocio; si hay usuarios repetidos entre negocios se usa el código). Con el puesto «Barbero» actual (permisos `sell` + `view_commissions`) **no puede abrir caja**, así que no cobra por su cuenta: ve sus comisiones, su agenda y su detalle. Si el dueño le autoriza **«Abrir y cerrar caja»** (Personal → Qué puede hacer), el barbero abre su propia caja, cobra con «Yo» ya elegido, su comisión sale sola y cierra su corte; sigue sin poder pagar comisiones ni ver cajas de otros. No se modificó la plantilla «Barbero» (decisión del dueño, por persona).
 
 Pruebas: `test/comisiones-barberia.test.ts` (login sin código, comisión automática 50 %/40 %, detalle, aislamiento entre barberos, lista de la caja). Revisado en navegador (celular) con datos de prueba.
+
+Prueba extra: `barbero con permiso de caja` (abre, cobra servicios suyos y de otro, comisión 40 %, corte cuadra, 403 al pagar comisiones y al ver el turno de otro) y recorrido en navegador (celular): login → abrir caja → «Yo» elegido → cobrar → comisión $60.00.
