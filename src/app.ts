@@ -17,7 +17,6 @@ import { campaigns, publicCampaigns } from './campaigns.js'
 import { today } from './today.js'
 import { inventarioExport } from './inventario-export.js'
 import { clientesExport } from './clientes-export.js'
-import { plano } from './plano.js'
 import { escaparate, publicEscaparate } from './escaparate.js'
 import { notifications } from './notifications.js'
 import { publicLinks } from './publiclinks.js'
@@ -31,12 +30,6 @@ import { publicReceipts } from './sales.js'
 import { commissions } from './commissions.js'
 import { payouts } from './payouts.js'
 import { settings } from './settings.js'
-import { perfume } from './perfume.js'
-import { baths } from './baths.js'
-import { publicTourism, tourism } from './tourism.js'
-import { dining } from './dining.js'
-import { menus } from './menus.js'
-import { taqueria } from './taqueria.js'
 import { cash } from './cash.js'
 import type { Deps, Env } from './context.js'
 import { sales } from './sales.js'
@@ -65,7 +58,6 @@ export function createApp(deps: Deps) {
   app.route('/', publicAgenda)
   app.route('/', publicEscaparate)
   app.route('/', publicReceipts)
-  app.route('/', publicTourism)
   app.route('/', admin as unknown as Hono<Env>)
   // Todo lo demás exige sesión (authed ya aplica `authenticate`).
   const protectedApp = new Hono<Env>()
@@ -88,13 +80,6 @@ export function createApp(deps: Deps) {
   protectedApp.route('/', commissions)
   protectedApp.route('/', payouts)
   protectedApp.route('/', settings)
-  protectedApp.route('/', perfume)
-  protectedApp.route('/', baths)
-  protectedApp.route('/', tourism)
-  protectedApp.route('/', dining)
-  protectedApp.route('/', plano)
-  protectedApp.route('/', menus)
-  protectedApp.route('/', taqueria)
   protectedApp.route('/', inventory)
   protectedApp.route('/', inventarioExport)
   protectedApp.route('/', clientesExport)

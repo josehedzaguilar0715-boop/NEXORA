@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { audit } from './audit.js'
-import { businessGiros, GIROS, setting } from './billing.js'
+import { businessGiros, GIROS, giroNuevo, productoGiro, setting } from './billing.js'
 import { body, parse, LOCK_MINUTES, MAX_FAILED, smsOn, type Deps, type Env, canFinance, puestoOf, type UserRow } from './context.js'
 import {
   bad, businessCode, forbidden, checkPassword, conflict, hashSecret, iso, locked, newId, newToken, normalizePhone,
@@ -124,7 +124,7 @@ publicAuth.post('/auth/register', async (c) => {
   if (existing) {
     // Registro sin verificar: se reutiliza y se manda un código nuevo.
     db.prepare('UPDATE users SET name = ?, password_hash = ? WHERE id = ?').run(d.ownerName, hashSecret(d.password), existing.id)
-    db.prepare('UPDATE businesses SET name = ?, giro = ?, extra_giros = ? WHERE id = ?').run(d.businessName, d.giro ?? 'abarrotes', extraOf(d.giro ?? 'abarrotes', d.extraGiros), existing.business_id)
+    db.prepare('UPDATE businesses SET name = ?, giro = ?, extra_giros = ? WHERE id = ?').run(d.businessName, giroNuevo(d.giro), extraOf(giroNuevo(d.giro), productoGiro() ? [] : d.extraGiros), existing.business_id)
     user = db.prepare('SELECT * FROM users WHERE id = ?').get(existing.id) as UserRow
   } else {
     const t = iso(now())
@@ -134,7 +134,7 @@ publicAuth.post('/auth/register', async (c) => {
     db.transaction(() => {
       const trialDays = setting(db, 'default_trial_days')
       db.prepare('INSERT INTO businesses (id, code, name, phone, trial_days, trial_ends_at, giro, extra_giros, created_at) VALUES (?,?,?,?,?,?,?,?,?)').run(
-        bizId, businessCode(), d.businessName, phone, trialDays, iso(new Date(now().getTime() + trialDays * 86_400_000)), d.giro ?? 'abarrotes', extraOf(d.giro ?? 'abarrotes', d.extraGiros), t,
+        bizId, businessCode(), d.businessName, phone, trialDays, iso(new Date(now().getTime() + trialDays * 86_400_000)), giroNuevo(d.giro), extraOf(giroNuevo(d.giro), productoGiro() ? [] : d.extraGiros), t,
       )
       db.prepare('INSERT INTO branches (id, business_id, name, created_at) VALUES (?,?,?,?)').run(branchId, bizId, 'Principal', t)
       db.prepare(

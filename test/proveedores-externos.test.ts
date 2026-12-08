@@ -73,20 +73,14 @@ describe('correo por Resend', () => {
 
 describe('push (Web Push, RFC 8030 y VAPID RFC 8292)', () => {
   it('firma VAPID válida con la llave pública que recibe el celular; aud = servicio; vence en ≤ 24 h; 410 borra la suscripción', async () => {
-    const { s, o, T, product, open } = await negocioListo()
-    s.setGiro('comedor')
-    const mesa = (await s.call('POST', '/tables', { token: T, body: { name: '1', area: 'salon', seats: 4 } })).json.id
-    const plato = await product({ name: 'Sopa', unit: 'pieza', price: 5000, trackStock: false })
-    await open(0)
-    const k = await s.createStaff(T, o.business.code, 'cocina1', 'cocina')
+    const { s, T } = await negocioListo()
+    const k = { token: T }
     const pub = (await s.call('GET', '/push/key', { token: k.token })).json.publicKey as string
     const f = vi.fn(async (_u: string, _i?: RequestInit) => new Response(null, { status: 201 }))
     vi.stubGlobal('fetch', f)
     for (const ep of ['https://fcm.googleapis.com/fcm/send/a1', 'https://web.push.apple.com/QGx', 'https://updates.push.services.mozilla.com/wpush/v2/z'])
       expect((await s.call('POST', '/push/subscribe', { token: k.token, body: { endpoint: ep } })).status).toBe(201)
-    const tab = (await s.call('POST', '/tabs', { token: T, body: { kind: 'mesa', tableId: mesa, people: 1 } })).json.tab
-    await s.call('POST', `/tabs/${tab.id}/items`, { token: T, body: { items: [{ productId: plato.id, quantity: 1 }] } })
-    await s.call('POST', `/tabs/${tab.id}/send`, { token: T })
+    await s.call('POST', '/notifications/test', { token: T })
     await new Promise((r) => setTimeout(r, 80))
     expect(f).toHaveBeenCalledTimes(3) // Chrome/Android, Safari/iPhone y Firefox
     const b64u = (x: string) => Uint8Array.from(atob(x.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (x.length % 4)) % 4)), (c) => c.charCodeAt(0))
@@ -104,10 +98,7 @@ describe('push (Web Push, RFC 8030 y VAPID RFC 8292)', () => {
     }
     // El celular se dio de baja (410) y otro servicio está caído: el aviso sigue, la suscripción vencida se borra.
     f.mockImplementation(async (u: string) => (u.includes('apple') ? new Response(null, { status: 410 }) : u.includes('mozilla') ? Promise.reject(new TypeError('caído')) : new Response(null, { status: 201 })) as any)
-    const tab2 = (await s.call('POST', '/tabs', { token: T, body: { kind: 'llevar' } })).json.tab
-    await s.call('POST', `/tabs/${tab2.id}/items`, { token: T, body: { items: [{ productId: plato.id, quantity: 1 }] } })
-    await s.call('POST', `/tabs/${tab2.id}/checkout`, { token: T, body: { parts: [{ paymentMethod: 'efectivo' }] } })
-    await s.call('POST', `/tabs/${tab2.id}/send`, { token: T })
+    await s.call('POST', '/notifications/test', { token: T })
     await new Promise((r) => setTimeout(r, 80))
     const left = (s.db.prepare('SELECT endpoint FROM push_subscriptions').all() as any[]).map((r) => r.endpoint)
     expect(left.some((e: string) => e.includes('apple'))).toBe(false)

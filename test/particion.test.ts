@@ -16,12 +16,12 @@ describe('separar la base por negocio', () => {
     expect(unclassified(openDb(':memory:'))).toEqual([])
   })
 
-  it('13 giros: las extracciones por negocio suman exactamente la base, sin repetidos; un negocio extraído funciona igual solo', async () => {
+  it('2 giros: las extracciones por negocio suman exactamente la base, sin repetidos; un negocio extraído funciona igual solo', async () => {
     const s = setup()
     const at = await s.adminToken()
     for (const d of DEMOS) expect((await s.call('POST', `/admin/demos/${d.giro}`, { token: at })).json.created, d.giro).toBe(true)
     const ids = (s.db.prepare('SELECT id FROM businesses').all() as { id: string }[]).map((r) => r.id)
-    expect(ids.length).toBe(13)
+    expect(ids.length).toBe(2)
     const tables = (s.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map((r) => r.name)
     const exports = ids.map((id) => exportBusiness(s.db, id))
     let checked = 0
@@ -35,7 +35,7 @@ describe('separar la base por negocio', () => {
       expect(parts, `${t}: lo extraído por negocio debe ser exactamente la tabla`).toEqual(all)
       checked += all.length
     }
-    expect(checked).toBeGreaterThan(1000)
+    expect(checked).toBeGreaterThan(200)
 
     // Cada negocio, solo en una base nueva: mismos reportes y su dueño entra igual.
     const login = async (app: ReturnType<typeof createApp>, phone: string) => {

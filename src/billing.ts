@@ -72,7 +72,15 @@ export function enforceLimits(db: Db, now: Clock, businessId: string, actorNote:
   }
 }
 
-export const GIROS = ['abarrotes', 'ferreteria', 'papeleria', 'barberia', 'unas', 'perfumeria', 'banos', 'turistico', 'palapa', 'restaurante', 'comedor', 'taqueria', 'verduleria'] as const
+export const GIROS = ['abarrotes', 'barberia'] as const
+/** Cada despliegue es un producto independiente: PRODUCTO=fenix (solo barbería) o PRODUCTO=rossi (solo abarrotes). Sin valor, admite ambos (pruebas). */
+export const productoGiro = (): (typeof GIROS)[number] | undefined => ({ fenix: 'barberia', rossi: 'abarrotes' } as const)[(process.env.PRODUCTO ?? '') as 'fenix' | 'rossi']
+/** Giro con el que se crea un negocio nuevo: el del producto, o el que se pida. */
+export function giroNuevo(pedido?: string): (typeof GIROS)[number] {
+  const only = productoGiro()
+  if (only && pedido && pedido !== only) throw new AppError(400, 'giro_no_disponible', `Este sistema es solo para ${only === 'barberia' ? 'barbería' : 'abarrotes'}.`)
+  return only ?? ((pedido as (typeof GIROS)[number] | undefined) ?? 'abarrotes')
+}
 
 export const BLOCKED_CODE = 'cuenta_vencida'
 /** Lo que un negocio vencido o suspendido aún puede usar: entrar, ver su estado y escribir al buzón. */

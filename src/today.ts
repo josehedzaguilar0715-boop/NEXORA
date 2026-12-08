@@ -58,20 +58,13 @@ export function todayTasks(db: Db, u: UserRow, now: Date): Task[] {
   }
 
   // Agenda: citas por confirmar y recordatorios de mañana (barbería, uñas).
-  if (has('barberia', 'unas') && hasPerm(u, 'sell')) {
+  if (has('barberia') && hasPerm(u, 'sell')) {
     const pend = db.prepare("SELECT customer_name, phone, starts_at FROM appointments WHERE business_id = ? AND status = 'pendiente' AND starts_at >= ? AND starts_at < ? ORDER BY starts_at").all(b, iso(now), dayStart(localDate(new Date(now.getTime() + 2 * 86_400_000)))) as { customer_name: string; phone: string | null; starts_at: string }[]
     if (pend.length) tasks.push({ key: 'citas_confirmar', tone: 'aviso', title: `${plural(pend.length, 'cita', 'citas')} por confirmar`, detail: 'Confírmalas para que el cliente vea su cita segura.', screen: 'agenda', action: 'Ir a la agenda',
       items: pend.slice(0, 8).map((a) => ({ label: a.customer_name, sub: `${localDate(new Date(a.starts_at)) === today ? 'hoy' : 'mañana'} ${hora(a.starts_at)}`, phone: a.phone, message: `Hola ${first(a.customer_name)}, te confirmamos tu cita en ${biz} ${localDate(new Date(a.starts_at)) === today ? 'hoy' : 'mañana'} a las ${hora(a.starts_at)}. ¡Te esperamos!` })) })
     const tom = db.prepare("SELECT customer_name, phone, starts_at FROM appointments WHERE business_id = ? AND status IN ('pendiente','confirmada') AND starts_at >= ? AND starts_at < ? AND phone IS NOT NULL ORDER BY starts_at").all(b, dayStart(tomorrow), dayStart(localDate(new Date(now.getTime() + 2 * 86_400_000)))) as { customer_name: string; phone: string; starts_at: string }[]
     if (tom.length) tasks.push({ key: 'citas_manana', tone: 'info', title: `Recordar ${plural(tom.length, 'cita', 'citas')} de mañana`, detail: 'El mensaje ya está escrito: solo toca «WhatsApp» en cada uno.', screen: 'agenda',
       items: tom.slice(0, 12).map((a) => ({ label: a.customer_name, sub: `mañana ${hora(a.starts_at)}`, phone: a.phone, message: `Hola ${first(a.customer_name)}, te recordamos tu cita en ${biz} mañana a las ${hora(a.starts_at)}. Si no puedes venir, avísanos por aquí.` })) })
-  }
-
-  // Reservas de mesa por confirmar (palapa, restaurante).
-  if (has('palapa', 'restaurante') && hasPerm(u, 'sell')) {
-    const r = db.prepare("SELECT name, phone, people, starts_at FROM table_reservations WHERE business_id = ? AND status = 'pendiente' AND starts_at >= ? AND starts_at < ? ORDER BY starts_at").all(b, iso(now), dayStart(localDate(new Date(now.getTime() + 2 * 86_400_000)))) as { name: string; phone: string | null; people: number; starts_at: string }[]
-    if (r.length) tasks.push({ key: 'reservas', tone: 'aviso', title: `${plural(r.length, 'reserva', 'reservas')} de mesa por confirmar`, detail: 'Hoy y mañana.', screen: 'mesas', action: 'Ver reservas',
-      items: r.map((x) => ({ label: `${x.name} · ${x.people} personas`, sub: `${localDate(new Date(x.starts_at)) === today ? 'hoy' : 'mañana'} ${hora(x.starts_at)}`, phone: x.phone, message: `Hola ${first(x.name)}, te confirmamos tu reserva en ${biz} para ${x.people} personas ${localDate(new Date(x.starts_at)) === today ? 'hoy' : 'mañana'} a las ${hora(x.starts_at)}.` })) })
   }
 
   // Inventario: por surtir y por caducar.
@@ -85,7 +78,7 @@ export function todayTasks(db: Db, u: UserRow, now: Date): Task[] {
   }
 
   // Fiado: los que más deben, con el mensaje de cobro listo.
-  if (has('abarrotes', 'ferreteria', 'papeleria', 'comedor', 'verduleria') && hasPerm(u, 'customers_credit')) {
+  if (has('abarrotes') && hasPerm(u, 'customers_credit')) {
     const debt = db.prepare('SELECT c.name, c.phone, c.credit_limit, SUM(l.delta) AS balance FROM credit_ledger l JOIN customers c ON c.id = l.customer_id WHERE l.business_id = ? GROUP BY c.id HAVING balance > 0 ORDER BY balance DESC').all(b) as { name: string; phone: string | null; credit_limit: number; balance: number }[]
     if (debt.length) {
       const total = debt.reduce((a, x) => a + x.balance, 0)
@@ -130,18 +123,14 @@ export function todayTasks(db: Db, u: UserRow, now: Date): Task[] {
     if (now.getTime() - Date.parse(created) < 60 * 86_400_000) {
       const count = (sql: string) => (db.prepare(sql).get(b) as { n: number }).n
       const steps: (TaskItem & { screen: string; done: boolean })[] = []
-      const agenda = has('barberia', 'unas')
+      const agenda = has('barberia')
       steps.push({ label: 'Pon tu código de autorización', sub: 'Lo pide el sistema para cancelar, descontar o cambiar precios.', screen: 'usuarios', done: !!(db.prepare('SELECT auth_code_hash FROM users WHERE id = ?').get(u.id) as { auth_code_hash: string | null }).auth_code_hash })
       if (agenda) {
         steps.push({ label: 'Da de alta tus servicios', sub: 'Con su precio y duración.', screen: 'configurar', done: count('SELECT COUNT(*) n FROM services WHERE business_id = ? AND active = 1') > 0 })
         steps.push({ label: `Marca quién atiende citas y su horario`, sub: 'Sin horario no aparecen horas libres.', screen: 'usuarios', done: count('SELECT COUNT(*) n FROM users WHERE business_id = ? AND active = 1 AND in_agenda = 1') > 0 })
-      } else if (has('turistico', 'banos')) {
-        steps.push({ label: 'Agrega tus tarifas y boletos', sub: 'Cada tipo de entrada con su precio.', screen: 'configurar', done: count('SELECT COUNT(*) n FROM services WHERE business_id = ? AND active = 1') > 0 })
-        if (has('turistico')) steps.push({ label: 'Crea tu primer horario con aforo', sub: 'Para vender boletos con QR.', screen: 'taquilla', done: count('SELECT COUNT(*) n FROM tours WHERE business_id = ?') > 0 })
       } else {
         steps.push({ label: 'Agrega tus productos', sub: 'Uno por uno, con el lector o importando tu lista.', screen: 'productos', done: count('SELECT COUNT(*) n FROM products WHERE business_id = ? AND active = 1') > 0 })
       }
-      if (has('palapa', 'restaurante', 'taqueria')) steps.push({ label: 'Arma tus mesas', sub: 'Para abrir cuentas por mesa.', screen: 'configurar', done: count('SELECT COUNT(*) n FROM dining_tables WHERE business_id = ?') > 0 })
       steps.push({ label: 'Haz tu primera venta', sub: 'Abre la caja con tu fondo y cobra.', screen: 'caja', done: count("SELECT COUNT(*) n FROM sales WHERE business_id = ? AND status = 'completada'") > 0 })
       steps.push({ label: 'Da de alta a tu personal (opcional)', sub: 'Cada quien con su usuario y sus permisos.', screen: 'usuarios', done: count('SELECT COUNT(*) n FROM users WHERE business_id = ? AND active = 1') > 1 })
       const left = steps.filter((s) => !s.done)

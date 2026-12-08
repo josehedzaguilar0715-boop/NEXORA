@@ -36,45 +36,6 @@ describe('avisos al dueño y al personal', () => {
     expect((await s.call('GET', '/notifications', { token: caj.token })).json.items).toEqual([])
   })
 
-  it('cocina recibe las comandas; el mesero, que ya está listo; push solo a servicios conocidos', async () => {
-    const { s, o, T, product, open } = await negocioListo()
-    s.setGiro('comedor')
-    const mesa = (await s.call('POST', '/tables', { token: T, body: { name: '4', area: 'salon', seats: 4 } })).json.id
-    const corrida = await product({ name: 'Comida corrida', unit: 'pieza', price: 9500, trackStock: false })
-    const mesero = await s.createStaff(T, o.business.code, 'mesero1', 'cajero')
-    await open(0)
-    const tab = (await s.call('POST', '/tabs', { token: mesero.token, body: { kind: 'mesa', tableId: mesa, people: 2 } })).json.tab
-    await s.call('POST', `/tabs/${tab.id}/items`, { token: mesero.token, body: { items: [{ productId: corrida.id, quantity: 2 }] } })
-
-    const k = await s.createStaff(T, o.business.code, 'cocina1', 'cocina')
-    // Push: la cocina activa avisos en su celular (endpoint de un servicio conocido).
-    expect((await s.call('POST', '/push/subscribe', { token: k.token, body: { endpoint: 'https://evil.example.com/x' } })).status).toBe(400)
-    const key = (await s.call('GET', '/push/key', { token: k.token })).json.publicKey
-    expect(key).toMatch(/^[A-Za-z0-9_-]{87}$/) // 65 bytes en base64url
-    const fetchMock = vi.fn(async () => new Response(null, { status: 201 }))
-    vi.stubGlobal('fetch', fetchMock)
-    try {
-      expect((await s.call('POST', '/push/subscribe', { token: k.token, body: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc' } })).status).toBe(201)
-      await s.call('POST', `/tabs/${tab.id}/send`, { token: mesero.token })
-      await new Promise((r) => setTimeout(r, 50))
-      expect(fetchMock).toHaveBeenCalledTimes(1)
-      const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-      expect(url).toBe('https://fcm.googleapis.com/fcm/send/abc')
-      expect((init.headers as Record<string, string>).authorization).toMatch(/^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=/)
-    } finally { vi.unstubAllGlobals() }
-
-    const rk = await s.call('GET', '/notifications', { token: k.token })
-    expect(rk.json).toMatchObject({ push: true, unread: 1 })
-    expect(rk.json.items[0]).toMatchObject({ title: 'Nueva comanda · Mesa 4', body: '2 Comida corrida', link: '#/cocina' })
-    expect((await s.call('GET', '/notifications/latest', { token: k.token })).json.notice.title).toBe('Nueva comanda · Mesa 4')
-    // El dueño no se llena de comandas.
-    expect(titles(await s.call('GET', '/notifications', { token: T }))).not.toContain('Nueva comanda · Mesa 4')
-
-    const com = (await s.call('GET', '/kitchen', { token: k.token })).json.comandas[0]
-    await s.call('POST', `/comandas/${com.id}/ready`, { token: k.token })
-    expect(titles(await s.call('GET', '/notifications', { token: mesero.token }))).toContain('Listo para entregar · Mesa 4')
-  })
-
   it('cita por link: le avisa al dueño y a quien la atiende', async () => {
     const { s, o, T } = await negocioListo()
     s.setGiro('barberia')

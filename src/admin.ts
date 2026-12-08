@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { createMiddleware } from 'hono/factory'
 import { z } from 'zod'
 import { audit } from './audit.js'
-import { businessGiros, enforceLimits, GIROS, limits, monthlyFee, PLAN_KEYS, refreshStatus, setting, type BusinessRow, type Plan } from './billing.js'
+import { businessGiros, enforceLimits, giroNuevo, GIROS, limits, monthlyFee, PLAN_KEYS, refreshStatus, setting, type BusinessRow, type Plan } from './billing.js'
 import { body, LOCK_MINUTES, MAX_FAILED, parse, smsOn, type Deps, type UserRow } from './context.js'
 import { consumeChallenge, createChallenge, extraOf, forgetDevices } from './auth.js'
 import { resetDemoData } from './reset.js'
@@ -155,7 +155,7 @@ admin.post('/admin/businesses', async (c) => {
   const bizId = newId(), branchId = newId(), ownerId = newId()
   const code = businessCode()
   db.transaction(() => {
-    const giro = d.giro ?? 'abarrotes'
+    const giro = giroNuevo(d.giro)
     db.prepare('INSERT INTO businesses (id, code, name, phone, trial_days, trial_ends_at, plan, giro, extra_giros, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)').run(
       bizId, code, d.businessName, phone, trialDays, iso(new Date(t.getTime() + trialDays * 86_400_000)), d.plan ?? 'inicial', giro, JSON.stringify([...new Set(d.extraGiros ?? [])].filter((g) => g !== giro)), iso(t),
     )

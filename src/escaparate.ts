@@ -73,7 +73,7 @@ export const publicEscaparate = new Hono<Env>()
 
 /** Qué tipo de lista conviene a cada giro. */
 export const tipoCarta = (giros: string[]): 'menu' | 'precios' | 'catalogo' =>
-  giros.some((g) => ['restaurante', 'taqueria', 'comedor', 'palapa'].includes(g)) ? 'menu' : giros.includes('verduleria') ? 'precios' : 'catalogo'
+  'catalogo'
 
 publicEscaparate.get('/public/carta/:slug', (c) => {
   const { db } = c.get('deps')

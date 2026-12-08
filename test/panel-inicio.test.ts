@@ -37,25 +37,4 @@ describe('panel de inicio', () => {
     const d2 = (await s.call('GET', '/dashboard/panel', { token: T })).json
     expect(d2.today).toMatchObject({ sales: 0, vsYesterday: -100 })
   })
-
-  it('cocina: su usuario ve las comandas y pedidos, los marca listos y no puede cobrar', async () => {
-    const { s, o, T, product, open } = await negocioListo()
-    s.setGiro('comedor')
-    const mesa = (await s.call('POST', '/tables', { token: T, body: { name: '1', area: 'salon', seats: 4 } })).json.id
-    const corrida = await product({ name: 'Comida corrida', unit: 'pieza', price: 9500, trackStock: false })
-    await open(0)
-    const tab = (await s.call('POST', '/tabs', { token: T, body: { kind: 'mesa', tableId: mesa, people: 2 } })).json.tab
-    await s.call('POST', `/tabs/${tab.id}/items`, { token: T, body: { items: [{ productId: corrida.id, quantity: 2, notes: 'sin chile' }] } })
-    await s.call('POST', `/tabs/${tab.id}/send`, { token: T })
-
-    const k = await s.createStaff(T, o.business.code, 'cocina1', 'cocina')
-    const com = (await s.call('GET', '/kitchen', { token: k.token })).json.comandas
-    expect(com).toHaveLength(1)
-    expect(com[0]).toMatchObject({ where: 'Mesa 1', items: [{ description: 'Comida corrida', quantity: 2, notes: 'sin chile' }] })
-    expect((await s.call('POST', `/comandas/${com[0].id}/ready`, { token: k.token })).status).toBe(200)
-    expect((await s.call('GET', '/kitchen', { token: k.token })).json.comandas).toHaveLength(0)
-    // No cobra ni abre caja.
-    expect((await s.call('POST', '/sales', { token: k.token, body: { id: s.uuid(), paymentMethod: 'efectivo', items: [{ productId: corrida.id, quantity: 1 }] } })).status).toBe(403)
-    expect((await s.call('POST', `/tabs/${tab.id}/checkout`, { token: k.token, body: { parts: [{ paymentMethod: 'efectivo' }] } })).status).toBe(403)
-  })
 })
