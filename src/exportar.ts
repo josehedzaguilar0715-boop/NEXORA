@@ -1,3 +1,4 @@
+import { nombreProducto } from './marca.js'
 /**
  * Generadores genéricos de archivos para exportar tablas: CSV, Excel (.xlsx) y PDF.
  * Sin dependencias ni servicios externos; corren igual en Node y en el Worker.
@@ -131,7 +132,7 @@ export function toPdf(d: Doc): Uint8Array {
   }
   pages.push(s)
   const total = pages.length
-  const streams = pages.map((p, i) => { s = p; text('F1', 7, M, M - 6, `Pagina ${i + 1} de ${total}  |  Generado por NEXORA`); return s })
+  const streams = pages.map((p, i) => { s = p; text('F1', 7, M, M - 6, `Pagina ${i + 1} de ${total}  |  Generado por ${nombreProducto()}`); return s })
   const objs: string[] = []
   const pageIds = streams.map((_, i) => 6 + i * 2)
   objs.push('<< /Type /Catalog /Pages 2 0 R >>')

@@ -1,6 +1,7 @@
 import { Bell } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, auth, everyVisible, fechaHora } from './api'
+import { MARCA } from './producto'
 
 /**
  * Avisos del negocio: campana con contador, panel con la lista y opción de recibirlos en el celular (Web Push).
@@ -68,7 +69,7 @@ export async function syncPush(): Promise<boolean> {
 export async function enablePush() {
   if (pushSupport() !== 'ok') throw new Error('Este navegador no puede recibir avisos.')
   const perm = await Notification.requestPermission()
-  if (perm !== 'granted') throw new Error('Permite las notificaciones de NEXORA en los ajustes del navegador para recibir avisos.')
+  if (perm !== 'granted') throw new Error('Permite las notificaciones de ' + MARCA.nombre + ' en los ajustes del navegador para recibir avisos.')
   const reg = (await navigator.serviceWorker.getRegistration()) ?? (await navigator.serviceWorker.register('/sw.js'))
   await navigator.serviceWorker.ready
   const { publicKey } = await api<{ publicKey: string }>('GET', '/push/key')
@@ -122,7 +123,7 @@ export function AvisosPanel({ data, onClose, reload }: { data: Notices | null; o
   useEffect(() => { void api('POST', '/notifications/seen').catch(() => {}) }, [])
   const activate = async () => {
     setBusy(true); setMsg({})
-    try { await enablePush(); setMsg({ ok: 'Listo: los avisos llegarán a este celular aunque NEXORA esté cerrada.' }); await reload() } catch (e) { setMsg({ err: (e as Error).message }) } finally { setBusy(false) }
+    try { await enablePush(); setMsg({ ok: 'Listo: los avisos llegarán a este celular aunque ' + MARCA.nombre + ' esté cerrada.' }); await reload() } catch (e) { setMsg({ err: (e as Error).message }) } finally { setBusy(false) }
   }
   const go = (n: Notice) => { if (n.link) location.hash = n.link; onClose() }
   return (
@@ -131,7 +132,7 @@ export function AvisosPanel({ data, onClose, reload }: { data: Notices | null; o
         <div className="card-head"><h2>Avisos</h2><button className="mini" onClick={onClose}>Cerrar</button></div>
         {data && !data.push && support !== 'no' && (
           <div className="push-cta">
-            <div><b>Recibe los avisos en tu celular</b><small className="muted">{support === 'instalar' ? 'En iPhone: toca Compartir → «Agregar a inicio», abre NEXORA desde ahí y activa los avisos.' : 'Pedidos, citas, stock bajo y cortes, aunque NEXORA esté cerrada.'}</small></div>
+            <div><b>Recibe los avisos en tu celular</b><small className="muted">{support === 'instalar' ? 'En iPhone: toca Compartir → «Agregar a inicio», abre ' + MARCA.nombre + ' desde ahí y activa los avisos.' : 'Pedidos, citas, stock bajo y cortes, aunque ' + MARCA.nombre + ' esté cerrada.'}</small></div>
             {support === 'ok' && <button className="primary" disabled={busy} onClick={() => void activate()}>{busy ? 'Activando…' : 'Activar'}</button>}
           </div>
         )}

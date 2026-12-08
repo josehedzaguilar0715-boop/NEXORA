@@ -50,7 +50,7 @@ const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } })
 await ctx.addInitScript(() => { if (location.pathname !== '/' || sessionStorage.getItem('nx_e2e_first')) sessionStorage.setItem('nx_intro', '1'); sessionStorage.setItem('nx_e2e_first', '1') })
 const page = await ctx.newPage()
 page.on('dialog', (d: any) => void d.accept(d.type() === 'prompt' ? '4321' : undefined))
-// Las ventanas de NEXORA (código, motivo, cantidad): se contestan solas con `answer`, igual que un usuario.
+// Las ventanas del sistema (código, motivo, cantidad): se contestan solas con `answer`, igual que un usuario.
 let answer = '4321'
 let pumping = false // un solo ciclo a la vez (dos ciclos podrían contestar la misma ventana dos veces)
 const pump = setInterval(async () => {
@@ -174,56 +174,10 @@ try {
   await page.screenshot({ path: `${shots}/6-reportes.png` })
   check(true, 'reportes del día')
 
-  // Ferretería: cotizar, vender la cotización y devolver con ticket.
-  apiDb.prepare("UPDATE businesses SET giro = 'ferreteria'").run() // el giro lo cambia soporte
-  await page.goto(`${base}/#/caja`)
-  await page.reload()
-  await page.getByLabel('Fondo inicial').fill('0')
-  await page.getByRole('button', { name: 'Abrir caja' }).click()
-  await page.getByTestId('buscar').waitFor()
-  await page.goto(`${base}/#/cotizaciones`)
-  await page.getByLabel('Cliente').fill('Constructora Ruiz')
-  await page.getByLabel('Agregar producto').fill('Refresco')
-  await page.getByRole('button', { name: /^Refresco 600 ml/ }).click()
-  await page.getByLabel('Cantidad de Refresco 600 ml').fill('3')
-  await page.getByRole('button', { name: 'Guardar cotización' }).click()
-  await page.getByText(/Cotización #1 por \$55\.50/).waitFor()
-  check(true, 'ferretería: cotización guardada')
-  answer = 'transferencia'
-  await page.locator('main').getByRole('button', { name: 'Vender' }).click()
-  await page.getByText(/Vendida: folio 3/).waitFor()
-  check(true, 'ferretería: la cotización se convierte en venta')
-  await page.screenshot({ path: `${shots}/7-cotizaciones.png` })
-  await page.goto(`${base}/#/devoluciones`)
-  await page.getByLabel('Folio del ticket').fill('3')
-  await page.getByRole('button', { name: 'Buscar' }).click()
-  await page.getByLabel('Devolver de Refresco 600 ml').fill('1')
-  await page.getByLabel('Se devuelve en').selectOption('transferencia')
-  await page.getByLabel('Motivo').fill('Sobró uno')
-  await page.getByLabel('Código de autorización').fill('4321')
-  await page.getByRole('button', { name: 'Registrar devolución' }).click()
-  await page.getByText('Devolución registrada: $18.50.').waitFor()
-  check(true, 'ferretería: devolución con ticket y código')
-
-  // Papelería: copias por hoja desde la caja.
-  apiDb.prepare("UPDATE businesses SET giro = 'papeleria'").run() // el giro lo cambia soporte
-  await call('POST', '/services', { name: 'Copia carta B/N', price: 100 }, token)
-  await page.goto(`${base}/#/caja`)
-  await page.reload()
-  await page.getByRole('button', { name: /Copia carta B\/N/ }).click()
-  await page.getByRole('button', { name: '20', exact: true }).click()
-  await page.getByRole('button', { name: 'Agregar' }).click()
-  check((await page.getByTestId('total').textContent()) === '$20.00', 'papelería: 20 copias a $1.00')
-  await page.getByRole('button', { name: /^Cobrar/ }).first().click()
-  await page.locator('.modal').getByRole('button', { name: 'Tarjeta' }).click()
-  await page.locator('.modal').getByRole('button', { name: /^Cobrar/ }).click()
-  await page.getByRole('heading', { name: 'Venta cobrada' }).waitFor()
-  check(await page.getByText(/20 Copia carta B\/N/).first().isVisible(), 'papelería: ticket con las copias')
-  await page.screenshot({ path: `${shots}/8-papeleria.png` })
-
   // Barbería: el cliente reserva por link, el negocio confirma y cobra desde la agenda.
   apiDb.prepare("UPDATE businesses SET giro = 'barberia'").run() // el giro lo cambia soporte
   await call('PATCH', '/business', { forcePasswordChange: false }, token)
+  await call('POST', '/shifts/open', { openingFloat: 0 }, token) // la caja del día anterior ya tuvo su corte Z
   apiDb.prepare(`UPDATE businesses SET addons = '["reservas"]'`).run() // lo habilita el super panel con la instalación
   await call('PUT', '/modules', { active: ['reservas'] }, token)
   const barbero = (await call('POST', '/users', { name: 'Juan Barbero', username: 'juanb', password: 'inicial123', template: 'barbero' }, token)).user
@@ -261,36 +215,6 @@ try {
   await pub.reload()
   await pub.getByText('Atendida').waitFor()
   check(true, 'barbería: termina en la agenda, la abre en Caja, la cobra allí; el cliente ve "Atendida"')
-
-  // Restaurante: mesa → cocina → lista → cobro con propina → limpieza → libre.
-  apiDb.prepare("UPDATE businesses SET giro = 'restaurante'").run() // el giro lo cambia soporte
-  await call('POST', '/tables', { name: '7', area: 'terraza', seats: 4 }, token)
-  await call('POST', '/products', { name: 'Tacos de arrachera', unit: 'pieza', price: 16000, trackStock: false, attrs: { station: 'cocina_caliente' } }, token)
-  answer = '2'
-  await page.goto(`${base}/#/mesas`)
-  await page.reload()
-  await page.getByRole('button', { name: /Mesa 7/ }).click()
-  await page.getByRole('button', { name: /^Tacos de arrachera/ }).click()
-  await page.getByRole('button', { name: 'Mandar a cocina' }).click()
-  await page.getByText('Comandas enviadas.').waitFor()
-  check(true, 'restaurante: pedido enviado a cocina')
-  await page.screenshot({ path: `${shots}/11-cuenta-mesa.png` })
-  const kitchen = await browser.newPage()
-  await kitchen.addInitScript(() => sessionStorage.setItem('nx_intro', '1'))
-  await kitchen.addInitScript((t: string) => localStorage.setItem('nx_token', t), token)
-  await kitchen.goto(`${base}/#/cocina`)
-  await kitchen.getByRole('heading', { name: 'Mesa 7' }).waitFor()
-  await kitchen.screenshot({ path: `${shots}/12-cocina.png` })
-  await kitchen.getByRole('button', { name: 'Lista' }).click()
-  await kitchen.getByText('Sin comandas pendientes.').waitFor()
-  check(true, 'restaurante: la cocina ve la comanda y la marca lista')
-  await page.getByRole('button', { name: 'Cobrar todo' }).click()
-  await page.getByLabel(/Propina para el mesero/).fill('25')
-  await page.getByRole('button', { name: 'Cobrar', exact: true }).click()
-  await page.getByRole('button', { name: /Mesa 7/ }).getByText(/En limpieza/).waitFor()
-  await page.getByRole('button', { name: /Mesa 7/ }).click()
-  await page.getByRole('button', { name: /Mesa 7/ }).getByText('Libre').waitFor()
-  check(true, 'restaurante: cobro con propina, mesa a limpieza y el mesero la libera')
 
   // Buzón del dueño y super panel: el dueño escribe, soporte responde y registra un pago.
   await page.goto(`${base}/#/buzon`)

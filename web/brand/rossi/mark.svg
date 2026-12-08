@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Abarrotes Rossi">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f9d55"/><stop offset="1" stop-color="#0f4d2a"/></linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <clipPath id="aw"><path d="M92 112h328l28 78H64z"/></clipPath>
+  </defs>
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#bg)"/>
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#shine)"/>
+  <!-- toldo de tienda: rayas rojo y blanco con festón -->
+  <g clip-path="url(#aw)">
+    <rect x="60" y="100" width="392" height="100" fill="#fff"/>
+    <g fill="#d62828"><rect x="60" y="100" width="56" height="100"/><rect x="172" y="100" width="56" height="100"/><rect x="284" y="100" width="56" height="100"/><rect x="396" y="100" width="56" height="100"/></g>
+  </g>
+  <g>
+    <path d="M64 190a32 32 0 0 0 56 0a32 32 0 0 0 56 0a32 32 0 0 0 56 0a32 32 0 0 0 56 0a32 32 0 0 0 56 0a32 32 0 0 0 56 0z" fill="#fff"/>
+    <path d="M120 190a28 28 0 0 0 56 0z M232 190a28 28 0 0 0 56 0z M344 190a28 28 0 0 0 56 0z" fill="#d62828"/>
+  </g>
+  <rect x="92" y="100" width="328" height="12" rx="6" fill="#fff" opacity=".9"/>
+  <!-- R grande -->
+  <path d="M176 410V250h86c46 0 74 24 74 62 0 30-18 50-46 58l56 40h-62l-48-36h-14v36zm50-82h34c18 0 28-8 28-22s-10-22-28-22h-34z" fill="#fff" fill-rule="evenodd"/>
+</svg>

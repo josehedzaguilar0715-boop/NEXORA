@@ -1,0 +1,50 @@
+/* Colores de cada producto. Barbería Fénix: negro y dorado (del logo). Abarrotes Rossi: verde y rojo. */
+:root[data-product='fenix'] {
+  --primary: #8a5a00; --primary-hover: #754a00; --on-primary: #ffffff;
+  --cyan: #8a5a00; --violet: #6b4a12; --accent: #9a5a06;
+  --selected: #fbf1dc; --selected-line: #e5c98a;
+  --gradient: linear-gradient(135deg, #d4a017, #8a5a00);
+  --brand-text: linear-gradient(135deg, #1a1f2b, #8a5a00);
+  --focus-ring: 0 0 0 3px rgba(138, 90, 0, 0.3);
+  --chart-in: #8a5a00; --chart-bar-1: #d4a017; --chart-bar-2: #8a5a00;
+  --tone-main: #8a5a00; --tone-op: #8a5a00;
+  --logo-1: #d4a017; --logo-2: #8a5a00;
+  --m-ventas: #8a5a00; --m-agenda: #8a5a00;
+}
+:root[data-product='fenix'][data-mode='dark'] {
+  --bg: #0a0a0b; --card: #141312; --input: #1a1917;
+  --line: #2a2620; --line-strong: #3d372c;
+  --primary: #d4a017; --primary-hover: #e3b02f; --on-primary: #1a1200;
+  --cyan: #e3b94a; --violet: #d9b36a; --accent: #fbbf4a;
+  --selected: #2a2110; --selected-line: #5a4519;
+  --gradient: linear-gradient(135deg, #f3d27a, #b8860b);
+  --brand-text: linear-gradient(135deg, #fff3cf, #e3b94a);
+  --focus-ring: 0 0 0 3px rgba(227, 185, 74, 0.35);
+  --chart-in: #e3b94a; --chart-bar-1: #e3b94a; --chart-bar-2: #b8860b;
+  --tone-main: #e3b94a; --tone-op: #e3b94a;
+  --m-ventas: #e3b94a; --m-agenda: #e3b94a;
+}
+:root[data-product='rossi'] {
+  --primary: #15803d; --primary-hover: #126c34; --on-primary: #ffffff;
+  --cyan: #15803d; --violet: #b42323; --accent: #9a5a06;
+  --selected: #e7f6ec; --selected-line: #a9d9bb;
+  --gradient: linear-gradient(135deg, #1f9d55, #0f4d2a);
+  --brand-text: linear-gradient(135deg, #1a1f2b, #15803d);
+  --focus-ring: 0 0 0 3px rgba(21, 128, 61, 0.3);
+  --chart-in: #15803d; --chart-bar-1: #22a35a; --chart-bar-2: #15803d;
+  --tone-main: #15803d; --tone-op: #15803d;
+  --logo-1: #1f9d55; --logo-2: #0f4d2a;
+  --m-ventas: #15803d;
+}
+:root[data-product='rossi'][data-mode='dark'] {
+  --primary: #22a35a; --primary-hover: #2bb868; --on-primary: #04170d;
+  --cyan: #6fd69a; --violet: #f08a8a;
+  --selected: #11301f; --selected-line: #1f6b41;
+  --gradient: linear-gradient(135deg, #2bb868, #0f4d2a);
+  --brand-text: linear-gradient(135deg, #eef7f1, #6fd69a);
+  --focus-ring: 0 0 0 3px rgba(111, 214, 154, 0.35);
+  --chart-in: #6fd69a; --chart-bar-1: #6fd69a; --chart-bar-2: #22a35a;
+  --tone-main: #6fd69a; --tone-op: #6fd69a;
+  --m-ventas: #6fd69a;
+}
+.nx-mark { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }

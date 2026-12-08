@@ -93,7 +93,7 @@ export function buildExport(db: Db, businessId: string, now: Date): BusinessFile
   const manifest = {
     businessId, businessName: biz.name, exportedAt: iso(now), schemaVersion: SCHEMA_VERSION, counts,
     excluded: { tables: [...EXCLUDED_TABLES].filter((n) => !['_migrations'].includes(n)).sort(), columns: EXCLUDED_COLS },
-    note: 'Archivo de datos de un negocio de NEXORA. No contiene contraseñas, códigos de autorización ni sesiones: al restaurar, a los usuarios que falten se les asigna una contraseña nueva.',
+    note: 'Archivo de datos de un negocio. No contiene contraseñas, códigos de autorización ni sesiones: al restaurar, a los usuarios que falten se les asigna una contraseña nueva.',
   }
   return { format: FORMAT, formatVersion: FORMAT_VERSION, manifest, tables, sha256: bodyHash({ manifest, tables }) }
 }
@@ -121,7 +121,7 @@ class Rollback extends Error {}
 function validate(db: Db, f: unknown, businessId: string): { file: BusinessFile | null; errors: string[]; warnings: string[] } {
   const errors: string[] = [], warnings: string[] = []
   const x = f as BusinessFile
-  if (!x || typeof x !== 'object' || x.format !== FORMAT || !x.manifest || !x.tables || typeof x.tables !== 'object') return { file: null, errors: ['El archivo no es una exportación de negocio de NEXORA.'], warnings }
+  if (!x || typeof x !== 'object' || x.format !== FORMAT || !x.manifest || !x.tables || typeof x.tables !== 'object') return { file: null, errors: ['El archivo no es una exportación de negocio de este sistema.'], warnings }
   if (x.formatVersion !== FORMAT_VERSION) errors.push(`Versión de formato ${x.formatVersion} no compatible (se espera ${FORMAT_VERSION}).`)
   if (x.manifest.businessId !== businessId) errors.push('Este archivo es de OTRO negocio: no se puede restaurar aquí.')
   if (bodyHash(x) !== x.sha256) errors.push('El archivo está dañado o fue modificado: la huella de integridad no coincide.')

@@ -7,6 +7,7 @@ import { Estado, type TipoEstado } from '../Estado'
 import { ModoBoton } from '../ModoBoton'
 import { Activity, AlertTriangle, FlaskConical, Inbox, Landmark, LayoutDashboard, LogOut, Menu, Settings, Store, UserPlus, X } from 'lucide-react'
 import type { CSSProperties } from 'react'
+import { MARCA } from '../producto'
 
 // El super panel tiene su propio acceso, separado del de los negocios.
 const TOKEN = 'nx_admin_token'
@@ -53,7 +54,7 @@ export function SuperPanel() {
       <a className="skip-link" href="#contenido" onClick={(e) => { e.preventDefault(); document.getElementById('contenido')?.focus() }}>Saltar al contenido</a>
       <header className="topbar">
         <div className="topbar-in">
-          <span className="brand2"><Logo size={34} /><span className="brand2-txt"><b>NEXORA</b><small>Super panel · soporte</small></span></span>
+          <span className="brand2"><Logo size={34} /><span className="brand2-txt"><b>{MARCA.nombre}</b><small>Super panel · soporte</small></span></span>
           <div className="topbar-actions solo-compu"><span style={{ width: 190 }}><ModoBoton /></span><button type="button" className="logout" onClick={salir}><LogOut size={18} aria-hidden />Salir</button></div>
         </div>
       </header>
@@ -180,7 +181,7 @@ function Negocios() {
             <button className="danger" onClick={() => { if (prompt(`Esto borra TODAS las ventas y movimientos de ${sel.name}. Escribe BORRAR para confirmar:`)?.trim().toUpperCase() !== 'BORRAR') return; const r = prompt('Motivo (ej. terminó la demostración):'); if (r) void run(async () => { const x = await adm('POST', `/admin/businesses/${sel.id}/reset-demo`, { confirm: 'BORRAR', reason: r }); return x }, 'Listo: datos de prueba borrados. El negocio empieza de cero.')() }}>Borrar datos de prueba</button>
             {sel.status === 'vencido' && <button className="danger big" onClick={() => { const r = prompt('Motivo de la suspensión:'); if (r) void run(() => adm('POST', `/admin/businesses/${sel.id}/suspend`, { reason: r }), 'Suspendido. Sus datos quedan intactos.')() }}>Suspender</button>}
           </div>
-          <h3 style={{ marginTop: 14 }}>Instalar NEXORA</h3>
+          <h3 style={{ marginTop: 14 }}>Instalar {MARCA.nombre}</h3>
           <p className="muted small">Manda al dueño el link para instalar la app en su celular o computadora.</p>
           <WhatsAppShare phone={sel.owner?.phone} who={sel.owner?.name?.split(' ')[0]} />
           <h3 style={{ marginTop: 14 }}>Tipo de negocio</h3>
@@ -267,7 +268,7 @@ function Alta({ onDone }: { onDone: () => void }) {
   const [err, setErr] = useState('')
   const [done, setDone] = useState<any>(null)
   if (done) {
-    const text = `Hola ${f.ownerName.split(' ')[0]}, ya está lista tu cuenta de NEXORA para ${f.businessName}.\n\n1. Instala la app desde aquí (Android, iPhone o computadora): ${downloadUrl()}\n2. Entra con tu teléfono ${f.phone} y la contraseña temporal ${f.tempPassword}. Te pedirá cambiarla.`
+    const text = `Hola ${f.ownerName.split(' ')[0]}, ya está lista tu cuenta de ${MARCA.nombre} para ${f.businessName}.\n\n1. Instala la app desde aquí (Android, iPhone o computadora): ${downloadUrl()}\n2. Entra con tu teléfono ${f.phone} y la contraseña temporal ${f.tempPassword}. Te pedirá cambiarla.`
     return (
       <div className="card login">
         <h2>Negocio creado</h2>

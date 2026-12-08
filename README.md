@@ -1,4 +1,16 @@
-# NEXORA
+# Barbería Fénix y Abarrotes Rossi
+
+Esta base de código produce **dos productos independientes**, cada uno con su propio Worker, su propia base y su propia marca:
+
+| Producto | Giro | Compilar / publicar |
+|---|---|---|
+| **Barbería Fénix** | barbería (agenda, comisiones, sellos, rifa, membresías) | `npm run build:fenix` · `npm run deploy:fenix` |
+| **Abarrotes Rossi** | abarrotes (caja, inventario, fiado, apartados) | `npm run build:rossi` · `npm run deploy:rossi` |
+
+Los demás giros (restaurantes, comedor, taquería, uñas, perfumería, baños, turístico, palapa, ferretería, papelería, verdulería) se eliminaron. Las tablas históricas se conservan en el esquema (las migraciones son solo de adición). La variable `PRODUCTO` (`fenix` | `rossi`) fija el giro y la marca de cada despliegue; el logo de cada uno está en `web/brand/<producto>/`.
+
+(Nombre histórico del proyecto: NEXORA.)
+
 
 Sistema de punto de venta por giro con base común. Especificación: ver `NEXORA_SPEC.md` (v1, 2026-11-16).
 

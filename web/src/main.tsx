@@ -9,6 +9,7 @@ import './identidad.css'
 import './tokens.css'
 import './shell.css'
 import './v0.css'
+import './marca.css'
 import { applyProduct, lastProduct } from './products'
 
 // La pantalla de acceso usa la identidad del último producto usado en este equipo.

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, mxn, toCents } from '../api'
 import type { Me } from '../App'
+import { MARCA } from '../producto'
 
 /** Saldos: lo que hay en efectivo y en cada cuenta de banco. El saldo inicial se registra una vez; después solo ajustes con motivo. */
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date())
@@ -43,7 +44,7 @@ export function Saldos({ me }: { me: Me }) {
             <div className="row chips" role="group" aria-label="Tipo de cuenta">{['efectivo', 'banco'].map((t) => <button key={t} className={ini.accountType === t ? 'on' : ''} aria-pressed={ini.accountType === t} onClick={() => setIni({ ...ini, accountType: t, accountName: t === 'efectivo' ? 'Efectivo' : '' })}>{TIPO[t]}</button>)}</div>
             <label>Nombre de la cuenta<input value={ini.accountName} placeholder={ini.accountType === 'banco' ? 'Ej. BBVA negocio' : 'Efectivo'} onChange={(e) => setIni({ ...ini, accountName: e.target.value })} /></label>
             <div className="row"><label>¿Cuánto había?<input inputMode="decimal" placeholder="$0.00" value={ini.amount} onChange={(e) => setIni({ ...ini, amount: e.target.value })} /></label><label>Al empezar el día<input type="date" max={today()} value={ini.date} onChange={(e) => setIni({ ...ini, date: e.target.value })} /></label></div>
-            <label>Descripción<input value={ini.description} placeholder="Ej. Efectivo en el cajón al empezar a usar NEXORA" onChange={(e) => setIni({ ...ini, description: e.target.value })} /></label>
+            <label>Descripción<input value={ini.description} placeholder={`Ej. Efectivo en el cajón al empezar a usar ${MARCA.nombre}`} onChange={(e) => setIni({ ...ini, description: e.target.value })} /></label>
             <button className="primary" disabled={ini.accountName.trim().length < 2 || ini.description.trim().length < 5 || !(toCents(ini.amount) >= 0) || ini.amount === ''} onClick={run(() => api('POST', '/finanzas/saldos', { ...ini, amount: toCents(ini.amount) }).then(() => setIni({ ...ini, amount: '', description: '' })), 'Saldo inicial registrado.')}>Guardar saldo inicial</button>
           </section>
           <section className="card">

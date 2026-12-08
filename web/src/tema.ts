@@ -1,4 +1,6 @@
 
+import { MARCA } from './producto'
+
 /**
  * Tema: claro por defecto y oscuro opcional (decisión del propietario, 24 nov 2026).
  * Cada producto conserva su identidad (marca, letra, formas); solo cambian superficies, textos y apoyo
@@ -10,7 +12,7 @@ type Escucha = () => void
 const escuchas = new Set<Escucha>()
 
 export function modoGuardado(): Modo {
-  try { return localStorage.getItem(KEY) === 'oscuro' ? 'oscuro' : 'claro' } catch { return 'claro' }
+  try { const g = localStorage.getItem(KEY); return g === 'oscuro' || g === 'claro' ? g : MARCA.modoInicial } catch { return MARCA.modoInicial }
 }
 
 /** Pone los atributos del tema en <html> y el color de la barra del navegador. `colorNativo` es el de la paleta propia del producto. */

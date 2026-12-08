@@ -14,23 +14,35 @@ const lum = (hex: string) => {
 const contrast = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05) }
 
 describe('productos por giro', () => {
-  it('los 13 giros tienen producto con identidad propia', () => {
-    expect(productOf('barberia').id).toBe('barber')
-    expect(productOf('unas').id).toBe('nails')
-    expect(productOf('abarrotes').id).toBe('market')
-    for (const g of GIROS) expect(productOf(g).id, g).not.toBe('nexora')
-    for (const g of [null, undefined, 'otro']) expect(productOf(g).id).toBe('nexora')
+  it('los 2 giros tienen su producto (Barbería Fénix y Abarrotes Rossi)', () => {
+    expect(productOf('barberia').id).toBe('fenix')
+    expect(productOf('abarrotes').id).toBe('rossi')
+    expect(productOf('barberia').name).toBe('Barbería Fénix')
+    expect(productOf('abarrotes').name).toBe('Abarrotes Rossi')
+    expect(GIROS.length).toBe(2)
+    // Sin giro conocido: el producto de este despliegue (Fénix por defecto).
+    for (const g of [null, undefined, 'otro']) expect(productOf(g).id).toBe('fenix')
     // Ningún giro está en dos productos.
     const all = Object.values(PRODUCTS).flatMap((p) => p.giros)
     expect(new Set(all).size).toBe(all.length)
   })
 
-  it('identidad visual ÚNICA (decisión del propietario): ningún producto tiene paleta propia y todos conservan nombre y lema', () => {
+  it('cada producto tiene su paleta en marca.css (no en la base) y conserva nombre y lema', () => {
     for (const f of ['identidad.css', 'tokens.css', 'shell.css', 'v0.css']) expect(readFileSync(`web/src/${f}`, 'utf8'), f).not.toMatch(/data-product=/)
     for (const p of Object.values(PRODUCTS)) { expect(p.name.length, p.id).toBeGreaterThan(2); expect(p.tagline.length, p.id).toBeGreaterThan(2) }
   })
 
-  it('contraste AA de la paleta única (modo claro): texto, texto secundario y botón principal se leen', () => {
+  it('contraste AA de las paletas de Fénix y Rossi (claro y oscuro): el botón principal se lee', () => {
+    const marca = readFileSync('web/src/marca.css', 'utf8')
+    for (const sel of ["fenix'\\]", "fenix'\\]\\[data-mode='dark'\\]", "rossi'\\]", "rossi'\\]\\[data-mode='dark'\\]"]) {
+      const b = marca.match(new RegExp(`data-product='${sel}\\s*\\{([^}]*)\\}`))?.[1]
+      expect(b, sel).toBeTruthy()
+      const t = tokens(b!)
+      expect(contrast(t['--on-primary']!, t['--primary']!), sel).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('contraste AA de la paleta base (modo claro): texto, texto secundario y botón principal se leen', () => {
     const t = tokens(lightBlock)
     const bad: string[] = []
     const check = (fg: string, bg: string, min: number) => { const c = contrast(t[fg]!, t[bg]!); if (!(c >= min)) bad.push(`${fg} sobre ${bg} = ${c.toFixed(2)} (mín. ${min})`) }

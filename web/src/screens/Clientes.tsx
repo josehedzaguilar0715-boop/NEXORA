@@ -5,6 +5,7 @@ import { ask, askCode, confirmAsk } from '../Dialog'
 import { can, FIADO_GIROS, hasGiro, type Me } from '../App'
 import { cardWhatsApp } from './MiTarjeta'
 import { Sheet } from '../Sheet'
+import { MARCA } from '../producto'
 
 const KIND: Record<string, string> = { cargo: 'Compra fiada', abono: 'Abono', cancelacion: 'Cancelación' }
 const METHOD: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', fiado: 'Fiado' }
@@ -152,7 +153,7 @@ function Cuenta({ me, c, onChanged }: { me: Me; c: any; onChanged: () => void })
         </div>
       </>)}
       <details className="danger-zone">
-        <summary><b>Agregar deuda anterior</b> <span className="muted small">— lo que ya debía antes de usar NEXORA</span></summary>
+        <summary><b>Agregar deuda anterior</b> <span className="muted small">— lo que ya debía antes de usar {MARCA.nombre}</span></summary>
         <p className="muted small">No es una venta: no cuenta como ingreso ni descuenta inventario. Queda en sus movimientos y en la bitácora.</p>
         <div className="row">
           <label>Cuánto debe<input inputMode="decimal" placeholder="$0.00" value={f.debt} onChange={(e) => setF({ ...f, debt: e.target.value })} /></label>

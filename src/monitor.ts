@@ -31,7 +31,7 @@ export function recordError(deps: Deps, e: ErrorInfo): void {
     if (critical && (!row.alerted_at || Date.parse(row.alerted_at) < now().getTime() - 3_600_000) && deps.notifier.sendEmail) {
       db.prepare('UPDATE error_log SET alerted_at = ? WHERE fingerprint = ?').run(at, fingerprint)
       const admins = db.prepare('SELECT email FROM admins WHERE active = 1 AND email IS NOT NULL').all() as { email: string }[]
-      const send = Promise.all(admins.map((a) => Promise.resolve(deps.notifier.sendEmail!(a.email, `NEXORA · alerta: ${e.source}`, `Error ${e.source}${route ? ` en ${route}` : ''}: ${message}\nRepeticiones: ${row.count}. Revisa el super panel → Salud del sistema.`)).catch(() => false)))
+      const send = Promise.all(admins.map((a) => Promise.resolve(deps.notifier.sendEmail!(a.email, `${nombreProducto()} · alerta: ${e.source}`, `Error ${e.source}${route ? ` en ${route}` : ''}: ${message}\nRepeticiones: ${row.count}. Revisa el super panel → Salud del sistema.`)).catch(() => false)))
       deps.defer ? deps.defer(send) : void send
     }
   } catch { /* el monitoreo nunca debe romper la operación */ }
@@ -87,3 +87,5 @@ export function healthReport(deps: Deps) {
     flags: db.prepare('SELECT key, enabled, business_ids AS businessIds, note, updated_at AS updatedAt FROM feature_flags ORDER BY key').all(),
   }
 }
+
+import { nombreProducto } from './marca.js'

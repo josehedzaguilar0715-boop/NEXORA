@@ -18,6 +18,10 @@
     "build:worker": "npm run build && tsx scripts/embed-assets.ts && tsc --noEmit -p tsconfig.worker.json",
     "deploy": "npm run build:worker && wrangler deploy",
     "restore": "tsx scripts/restore.ts",
+    "build:fenix": "PRODUCTO=fenix npm run build:worker",
+    "build:rossi": "PRODUCTO=rossi npm run build:worker",
+    "deploy:fenix": "npm run build:fenix && wrangler deploy --env fenix",
+    "deploy:rossi": "npm run build:rossi && wrangler deploy --env rossi",
     "deploy:prod": "npm run build:worker && wrangler deploy --env production",
     "backup:key": "tsx scripts/backup-key.ts"
   },

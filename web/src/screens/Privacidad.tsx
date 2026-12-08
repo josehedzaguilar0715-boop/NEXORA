@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 import raw from '../../../docs/aviso-de-privacidad.md?raw'
 import { api } from '../api'
 import { Logo } from '../Brand'
+import { MARCA } from '../producto'
 
 /** Muestra el aviso de privacidad (docs/aviso-de-privacidad.md) con un formato sencillo. */
 export function Privacidad() {
@@ -9,7 +10,7 @@ export function Privacidad() {
   // Sin correo capturado, el contacto es el buzón de Soporte de la app (no se inventa ninguna dirección).
   const [email, setEmail] = useState<string | null | undefined>(undefined)
   useEffect(() => { api<{ email: string | null }>('GET', '/public/privacy-contact').then((r) => setEmail(r.email)).catch(() => setEmail(null)) }, [])
-  const contact = email ?? 'el buzón de Soporte dentro de NEXORA (menú Mi negocio → Soporte)'
+  const contact = email ?? 'el buzón de Soporte dentro de ' + MARCA.nombre + ' (menú Mi negocio → Soporte)'
   const text = raw.replace(/ a \{\{CORREO_PRIVACIDAD\}\}/g, email ? ` a ${contact}` : ` al ${contact.replace(/^el /, '')}`).replace(/\{\{CORREO_PRIVACIDAD\}\}/g, contact)
   const inline = (s: string) => s.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith('**') ? <strong key={i}>{p.slice(2, -2)}</strong> : <Fragment key={i}>{p.replace(/^\*(.*)\*$/, '$1')}</Fragment>))
   const blocks: JSX.Element[] = []

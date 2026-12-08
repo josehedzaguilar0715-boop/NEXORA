@@ -40,5 +40,5 @@ const cli = (await call('POST', '/customers', { name: 'Cliente QR' })).customer
 const qr = await fetch(`${base}/api/public/qr/${cli.code}.svg`)
 ok(qr.ok && (await qr.text()).includes('<svg'), 'QR del cliente')
 const page = await fetch(`${base}/admin`)
-ok(page.ok && (await page.text()).includes('NEXORA'), 'pantallas servidas (super panel en /admin)')
+ok(page.ok && (await page.text()).includes('<div id="root">'), 'pantallas servidas (super panel en /admin)')
 console.log('Prueba rápida: OK')

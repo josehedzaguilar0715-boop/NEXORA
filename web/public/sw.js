@@ -32,7 +32,7 @@ self.addEventListener('push', (e) => {
         if (res.ok) n = (await res.json()).notice
       }
     } catch (_) { /* sin red: aviso genérico */ }
-    await self.registration.showNotification(n ? n.title : 'NEXORA', {
+    await self.registration.showNotification(n ? n.title : 'Aviso nuevo', {
       body: n ? n.body || '' : 'Tienes un aviso nuevo de tu negocio.',
       icon: '/icon-192.png', badge: '/favicon-32.png', tag: n ? n.id : 'nexora', data: { link: n && n.link ? n.link : '' },
     })

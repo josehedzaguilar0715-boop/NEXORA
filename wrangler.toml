@@ -45,3 +45,42 @@ id = "c8d9a9b081124f6b92a2b88e3eeeb899"
 
 [env.production.observability]
 enabled = true
+
+# ---------- Productos independientes: cada uno con su propio Worker, base y avisos ----------
+# Barbería Fénix (solo barbería) y Abarrotes Rossi (solo abarrotes). Compilar con PRODUCTO=fenix|rossi.
+# Respaldos en KV: se agrega el namespace de cada producto cuando se cree (el Worker funciona sin él).
+[env.fenix]
+name = "barberia-fenix"
+vars = { PRODUCTO = "fenix" }
+
+[[env.fenix.durable_objects.bindings]]
+name = "NEXORA"
+class_name = "Nexora"
+
+[[env.fenix.migrations]]
+tag = "v1"
+new_sqlite_classes = ["Nexora"]
+
+[env.fenix.triggers]
+crons = ["17 9 * * *"]
+
+[env.fenix.observability]
+enabled = true
+
+[env.rossi]
+name = "abarrotes-rossi"
+vars = { PRODUCTO = "rossi" }
+
+[[env.rossi.durable_objects.bindings]]
+name = "NEXORA"
+class_name = "Nexora"
+
+[[env.rossi.migrations]]
+tag = "v1"
+new_sqlite_classes = ["Nexora"]
+
+[env.rossi.triggers]
+crons = ["17 9 * * *"]
+
+[env.rossi.observability]
+enabled = true

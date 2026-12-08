@@ -12,7 +12,7 @@ const failed = (what: 'sms' | 'correo', detail: string) => {
  * Sin credenciales configuradas, el aviso solo se imprime en consola (desarrollo).
  *
  * Variables: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM (número de Twilio, formato +1…),
- * RESEND_API_KEY, MAIL_FROM (p. ej. "NEXORA <avisos@tudominio.com>").
+ * RESEND_API_KEY, MAIL_FROM (p. ej. "Barbería Fénix <avisos@tudominio.com>").
  */
 export function createNotifier(env: Record<string, string | undefined> = process.env): Notifier {
   const sms = env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM
@@ -21,7 +21,7 @@ export function createNotifier(env: Record<string, string | undefined> = process
     smsEnabled: !!sms,
     mailEnabled: !!mail,
     async sendCode(phone, code) {
-      const body = `NEXORA: tu código es ${code}. Vence en 10 minutos. No lo compartas.`
+      const body = `${nombreProducto()}: tu código es ${code}. Vence en 10 minutos. No lo compartas.`
       if (!sms) {
         console.log(`[sms sin proveedor] ${phone}: ${code}`)
         return false
@@ -51,3 +51,5 @@ export function createNotifier(env: Record<string, string | undefined> = process
     },
   }
 }
+
+import { nombreProducto } from './marca.js'

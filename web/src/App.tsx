@@ -29,24 +29,10 @@ export function preloadScreens() {
 }
 const Clientes = lazyNamed(() => import('./screens/Clientes'), 'Clientes')
 const Compras = lazyNamed(() => import('./screens/Compras'), 'Compras')
-const Cotizaciones = lazyNamed(() => import('./screens/Cotizaciones'), 'Cotizaciones')
-const Devoluciones = lazyNamed(() => import('./screens/Devoluciones'), 'Devoluciones')
-const Encargos = lazyNamed(() => import('./screens/Encargos'), 'Encargos')
 const Agenda = lazyNamed(() => import('./screens/Agenda'), 'Agenda')
-const Entradas = lazyNamed(() => import('./screens/Entradas'), 'Entradas')
 const MiTarjeta = lazyNamed(() => import('./screens/MiTarjeta'), 'MiTarjeta')
 const Descargar = lazyNamed(() => import('./screens/Descargar'), 'Descargar')
-const Acceso = lazyNamed(() => import('./screens/Taquilla'), 'Acceso')
-const MisBoletos = lazyNamed(() => import('./screens/Taquilla'), 'MisBoletos')
-const Taquilla = lazyNamed(() => import('./screens/Taquilla'), 'Taquilla')
-const TiendaBoletos = lazyNamed(() => import('./screens/Taquilla'), 'TiendaBoletos')
-const Cocina = lazyNamed(() => import('./screens/Mesas'), 'Cocina')
-const Mesas = lazyNamed(() => import('./screens/Mesas'), 'Mesas')
-const Pedidos = lazyNamed(() => import('./screens/Mesas'), 'Pedidos')
-const MenuDia = lazyNamed(() => import('./screens/MenuDia'), 'MenuDia')
-const Trompo = lazyNamed(() => import('./screens/Trompo'), 'Trompo')
 const CierreDia = lazyNamed(() => import('./screens/Verduleria'), 'CierreDia')
-const PrecioDia = lazyNamed(() => import('./screens/Verduleria'), 'PrecioDia')
 const Ajustes = lazyNamed(() => import('./screens/Ajustes'), 'Ajustes')
 const Buzon = lazyNamed(() => import('./screens/Ajustes'), 'Buzon')
 const Escanear = lazyNamed(() => import('./screens/Lealtad'), 'Escanear')
@@ -81,6 +67,7 @@ export interface Me {
 import { FIADO_GIROS, vocab } from './giros'
 import { useTarjetasEnCelular } from './cardsAuto'
 import { applyProduct, productOf } from './products'
+import { MARCA } from './producto'
 export { FIADO_GIROS }
 
 /** ¿El negocio tiene alguno de estos giros? (negocio mixto: principal + adicionales) */
@@ -136,29 +123,17 @@ const DESC: Record<string, string> = {
 const SCREENS: Screen[] = [
   { key: 'inicio', label: 'Inicio', perm: 'staff', C: Inicio, group: '', icon: LayoutDashboard, ownTitle: true },
   { key: 'caja', label: 'Caja', perm: 'sell', C: Caja, group: 'Operación', icon: ShoppingCart },
-  { key: 'agenda', label: 'Agenda', perm: 'sell', C: Agenda, giros: ['barberia', 'unas'], group: 'Operación', icon: CalendarDays, ownTitle: true },
-  { key: 'entradas', label: 'Entradas', perm: 'sell', C: Entradas, giros: ['banos'], group: 'Operación', icon: DoorOpen },
-  { key: 'taquilla', label: 'Taquilla', perm: 'sell', C: Taquilla, giros: ['turistico'], group: 'Operación', icon: Ticket },
-  { key: 'acceso', label: 'Acceso', perm: 'sell', C: Acceso, giros: ['turistico'], group: 'Operación', icon: ScanLine, ownTitle: true },
-  { key: 'mesas', label: 'Mesas', perm: 'sell', C: Mesas, giros: ['palapa', 'restaurante', 'taqueria', 'comedor'], group: 'Operación', icon: Armchair },
-  { key: 'pedidos', label: 'Pedidos', perm: 'sell', C: Pedidos, giros: ['restaurante', 'taqueria', 'comedor', 'verduleria'], group: 'Operación', icon: ClipboardList },
-  { key: 'cocina', label: 'Cocina', perm: 'sell|kitchen', C: Cocina, giros: ['palapa', 'restaurante', 'taqueria', 'comedor'], group: 'Operación', icon: ChefHat },
-  { key: 'menu', label: 'Menú del día', perm: 'sell', C: MenuDia, giros: ['comedor', 'taqueria', 'restaurante'], group: 'Operación', icon: UtensilsCrossed },
-  { key: 'carne', label: 'Carne', perm: 'sell', C: Trompo, giros: ['taqueria'], group: 'Operación', icon: Flame },
+  { key: 'agenda', label: 'Agenda', perm: 'sell', C: Agenda, giros: ['barberia'], group: 'Operación', icon: CalendarDays, ownTitle: true },
   { key: 'apartados', label: 'Apartados', perm: 'sell', C: Apartados, giros: ['abarrotes'], group: 'Operación', icon: Archive },
-  { key: 'cotizaciones', label: 'Cotizaciones', perm: 'sell', C: Cotizaciones, giros: ['ferreteria'], group: 'Operación', icon: FileText },
-  { key: 'encargos', label: 'Encargos', perm: 'sell', C: Encargos, giros: ['papeleria'], group: 'Operación', icon: Package },
-  { key: 'devoluciones', label: 'Devoluciones', perm: 'cancel_discount', C: Devoluciones, giros: ['ferreteria', 'perfumeria'], group: 'Operación', icon: Undo2 },
   { key: 'escanear', label: 'Escanear QR', perm: 'sell', C: Escanear, group: 'Clientes', icon: QrCode },
   { key: 'productos', label: 'Productos', perm: 'view_inventory', C: Productos, group: 'Inventario', icon: Boxes },
-  { key: 'precios', label: 'Precio del día', perm: 'change_prices', C: PrecioDia, giros: ['verduleria', 'palapa', 'taqueria'], group: 'Inventario', icon: Tag },
   { key: 'compras', label: 'Compras', perm: 'edit_inventory', C: Compras, group: 'Inventario', icon: Truck },
-  { key: 'cierre', label: 'Cierre del día', perm: 'edit_inventory', C: CierreDia, giros: ['verduleria', 'abarrotes'], group: 'Inventario', icon: ClipboardCheck },
+  { key: 'cierre', label: 'Cierre del día', perm: 'edit_inventory', C: CierreDia, giros: ['abarrotes'], group: 'Inventario', icon: ClipboardCheck },
   { key: 'clientes', label: 'Clientes y fiado', perm: 'customers_credit', C: Clientes, group: 'Clientes', icon: Users },
   { key: 'lealtad', label: 'Membresías y promos', perm: 'owner', C: Lealtad, group: 'Clientes', icon: Gift },
   { key: 'finanzas', label: 'Finanzas', perm: 'fin:finance', C: Finanzas, group: 'Finanzas', icon: Landmark, ownTitle: true },
   { key: 'reportes', label: 'Ventas', perm: 'fin:dashboard', C: Reportes, group: 'Finanzas', icon: ChartColumn },
-  { key: 'comisiones', label: 'Comisiones', perm: 'view_commissions|cancel_discount', C: Comisiones, giros: ['barberia', 'unas', 'perfumeria', 'palapa', 'restaurante'], group: 'Finanzas', icon: Percent },
+  { key: 'comisiones', label: 'Comisiones', perm: 'view_commissions|cancel_discount', C: Comisiones, giros: ['barberia'], group: 'Finanzas', icon: Percent },
   { key: 'configurar', label: 'Configurar negocio', perm: 'configure_catalog', C: Configurar, group: 'Administración', icon: SlidersHorizontal },
   { key: 'asistencia', label: 'Mi asistencia', perm: 'attendance', C: MiAsistencia, group: 'Administración', icon: Clock },
   { key: 'usuarios', label: 'Personal', perm: 'create_employees', C: Usuarios, group: 'Administración', icon: UserCog },
@@ -209,10 +184,8 @@ export function App() {
   if (path.startsWith('/carta/')) return <Carta slug={path.split('/')[2] ?? ''} />
   if (path.startsWith('/comprobante/')) return <Comprobante token={path.split('/')[2] ?? ''} />
   if (path.startsWith('/cita/')) return <EstadoCita token={path.split('/')[2] ?? ''} />
-  if (path.startsWith('/boletos/')) return <TiendaBoletos code={path.split('/')[2] ?? ''} />
   if (path.startsWith('/descargar')) return <Descargar />
   if (path.startsWith('/tarjeta/')) return <MiTarjeta code={path.split('/')[2] ?? ''} />
-  if (path.startsWith('/mis-boletos/')) return <MisBoletos token={path.split('/')[2] ?? ''} />
   return (
     <>
       <Intro />
@@ -328,7 +301,7 @@ function Privada() {
       <a className="skip-link" href="#contenido" onClick={(e) => { e.preventDefault(); document.getElementById('contenido')?.focus() }}>Saltar al contenido</a>
       <header className="topbar">
         <div className="topbar-in">
-          <a className="brand2" href="#/inicio" aria-label="Ir al inicio"><Logo size={34} /><span className="brand2-txt"><b>NEXORA{product.short ? ` ${product.short}` : ''}</b><small>{product.subtitle && <span className="solo-compu">{product.subtitle} · </span>}{me.business.name}</small></span></a>
+          <a className="brand2" href="#/inicio" aria-label="Ir al inicio"><Logo size={34} /><span className="brand2-txt"><b>{MARCA.nombre}{product.short ? ` ${product.short}` : ''}</b><small>{product.subtitle && <span className="solo-compu">{product.subtitle} · </span>}{me.business.name}</small></span></a>
           <div className="topbar-search"><Buscador pantallas={allowed} rapidas={product.quick} senal={senalBuscar} onIr={(k) => { location.hash = `#/${k}`; setMasAbierto(false) }} /></div>
           <div className="topbar-actions">
             <button className="icon-btn2 solo-movil" aria-label="Buscar" onClick={() => { setBuscarMovil((v) => !v); setSenalBuscar((v) => v + 1) }}><Search size={22} aria-hidden /></button>

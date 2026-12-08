@@ -81,7 +81,7 @@ export async function unpackBytes(bytes: Uint8Array, keyB64?: string): Promise<U
 export async function readBackup(bytes: Uint8Array, keyB64?: string): Promise<BackupData> {
   const b = await unpackBytes(bytes, keyB64)
   const data = JSON.parse(new TextDecoder().decode(b)) as BackupData
-  if (typeof data.version !== 'number' || !data.tables || typeof data.tables !== 'object') throw new Error('El archivo no es un respaldo de NEXORA.')
+  if (typeof data.version !== 'number' || !data.tables || typeof data.tables !== 'object') throw new Error(`El archivo no es un respaldo de ${nombreProducto()}.`)
   return data
 }
 
@@ -154,10 +154,12 @@ async function runWholeBackup(deps: Deps, store: BackupStore, reason: string, t:
   if (deps.notifier.sendEmail) {
     const admins = db.prepare('SELECT email FROM admins WHERE active = 1 AND email IS NOT NULL').all() as { email: string }[]
     for (const a of admins) {
-      const ok = await Promise.resolve(deps.notifier.sendEmail(a.email, `NEXORA · respaldo ${iso(t).slice(0, 10)}`, `Respaldo ${reason} de NEXORA (${(bytes.length / 1024).toFixed(0)} KB, comprimido${deps.backupKey ? ' y cifrado: solo se abre con la llave BACKUP_KEY' : ''}). Guárdalo; sirve para recuperar la información.`, [{ filename: name, content: toBase64(bytes) }])).catch(() => false)
+      const ok = await Promise.resolve(deps.notifier.sendEmail(a.email, `${nombreProducto()} · respaldo ${iso(t).slice(0, 10)}`, `Respaldo ${reason} de ${nombreProducto()} (${(bytes.length / 1024).toFixed(0)} KB, comprimido${deps.backupKey ? ' y cifrado: solo se abre con la llave BACKUP_KEY' : ''}). Guárdalo; sirve para recuperar la información.`, [{ filename: name, content: toBase64(bytes) }])).catch(() => false)
       if (ok !== false) emailed++
     }
   }
   audit(db, now, { businessId: null, userId: null, action: 'sistema.respaldo', newValue: { name, bytes: bytes.length, emailed, reason, encrypted: !!deps.backupKey, ...(deps.backupKey ? { keyFingerprint: await keyFingerprint(deps.backupKey) } : {}) } })
   return { name, bytes: bytes.length, emailed }
 }
+
+import { nombreProducto } from './marca.js'

@@ -63,7 +63,7 @@ describe('enlaces públicos sin datos internos', () => {
     const info = (await (await s.app.request(`/public/book/${slug}`)).json()) as any
     expect(info.business).toEqual({ name: 'Fénix Barbería', phone: expect.anything(), giro: 'barberia', logoUrl: null })
     const { productOf } = await import('../web/src/products/index.js')
-    expect(productOf(info.business.giro).id).toBe('barber')
+    expect(productOf(info.business.giro).id).toBe('fenix')
   })
 
 })

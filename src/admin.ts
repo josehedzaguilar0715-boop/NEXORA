@@ -58,7 +58,7 @@ admin.post('/admin/login', async (c) => {
     // Solo se anuncia lo que de verdad salió (sin proveedor, el código queda en el registro del servidor).
     // Cada canal por separado: si el SMS falla, el correo igual sale (y al revés).
     if (viaSms && (await Promise.resolve(deps.notifier.sendCode(a.phone!, code)).catch(() => false)) !== false) sent.push(`SMS al ${a.phone!.slice(-4).padStart(10, '•')}`)
-    if (viaMail && (await Promise.resolve(deps.notifier.sendEmail!(a.email!, 'NEXORA · código del super panel', `Tu código de acceso al super panel es ${code}. Vence en 10 minutos. Si no fuiste tú, cambia tu contraseña.`)).catch(() => false)) !== false) sent.push(`correo ${a.email!.replace(/^(.{2}).*(@.*)$/, '$1•••$2')}`)
+    if (viaMail && (await Promise.resolve(deps.notifier.sendEmail!(a.email!, `${nombreProducto()} · código del super panel`, `Tu código de acceso al super panel es ${code}. Vence en 10 minutos. Si no fuiste tú, cambia tu contraseña.`)).catch(() => false)) !== false) sent.push(`correo ${a.email!.replace(/^(.{2}).*(@.*)$/, '$1•••$2')}`)
     return c.json({ challengeId: id, sentTo: sent })
   }
   return c.json({ token: issueAdminSession(deps, a.id) })
@@ -583,3 +583,5 @@ admin.patch('/admin/tickets/:id', async (c) => {
   audit(db, now, { businessId: t.business_id, userId: c.get('admin').id, action: 'admin.estado_buzon', entity: 'ticket', entityId: t.id, oldValue: { status: t.status }, newValue: { status: d.status } })
   return c.json({ ticket: ticketView(db, t.id) })
 })
+
+import { nombreProducto } from './marca.js'
