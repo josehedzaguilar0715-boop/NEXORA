@@ -55,10 +55,6 @@ export function Ajustes({ me }: { me: Me }) {
       <section className="card">
         <h2>Opciones</h2>
         {vocab(me).tips && check('tipsEnabled', 'Propinas')}
-        {hasGiro(me, 'restaurante', 'taqueria') && check('pickupScheduling', 'Reservar hora para pedidos para recoger')}
-        {hasGiro(me, 'verduleria') && check('phoneOrdersPrepaid', 'Cobrar pedidos por teléfono antes de entregar')}
-        {hasGiro(me, 'unas') && <label>Cargo por traslado a domicilio (vacío = apagado)<input inputMode="decimal" value={st.travelFee != null ? String(st.travelFee / 100) : ''} onChange={(e) => setSt({ ...st, travelFee: e.target.value.trim() ? toCents(e.target.value) : null })} /></label>}
-        {hasGiro(me, 'banos') && <label>Minutos para volver a entrar con el mismo pase<input inputMode="numeric" value={st.passReentryMin ?? 30} onChange={(e) => setSt({ ...st, passReentryMin: Number(e.target.value) || 0 })} /></label>}
         <p><button className="primary" disabled={!ready.st} onClick={run(() => api('PUT', '/settings', st))}>{ready.st ? 'Guardar opciones' : 'Cargando…'}</button></p>
         {msg.err && <p className="error">{msg.err}</p>}
         {msg.ok && <p className="okmsg">{msg.ok}</p>}

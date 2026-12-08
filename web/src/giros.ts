@@ -1,10 +1,7 @@
 import type { Me } from './App'
 
-/** Giros de NEXORA con su nombre para mostrar (mismo orden que la spec). */
-export const GIROS: Record<string, string> = {
-  abarrotes: 'Abarrotes', ferreteria: 'Ferretería', papeleria: 'Papelería', barberia: 'Barbería', unas: 'Estudio de uñas', perfumeria: 'Perfumería',
-  banos: 'Baños públicos', turistico: 'Lugar turístico', palapa: 'Palapa', restaurante: 'Restaurante', comedor: 'Comedor', taqueria: 'Taquería', verduleria: 'Verdulería',
-}
+/** Giros que existen: abarrotes (Abarrotes Rossi) y barbería (Barbería Fénix). */
+export const GIROS: Record<string, string> = { abarrotes: 'Abarrotes', barberia: 'Barbería' }
 export const giroLabel = (g: string) => GIROS[g] ?? g
 
 /**
@@ -12,14 +9,14 @@ export const giroLabel = (g: string) => GIROS[g] ?? g
  * para que ningún negocio vea palabras o botones de otro (mesas en una ferretería, fiado en una barbería…).
  */
 
-export const FOOD_GIROS = ['palapa', 'restaurante', 'taqueria', 'comedor']
-export const AGENDA_GIROS = ['barberia', 'unas']
+export const FOOD_GIROS: string[] = []
+export const AGENDA_GIROS = ['barberia']
 /** Venden a crédito a clientes de confianza. */
-export const FIADO_GIROS = ['abarrotes', 'ferreteria', 'papeleria', 'comedor', 'verduleria']
+export const FIADO_GIROS = ['abarrotes']
 /** Reciben propinas (con mesero o con quien atiende). */
 export const TIP_GIROS = [...FOOD_GIROS, ...AGENDA_GIROS]
 /** Venden por kilo, litro o metro como parte normal de la tienda. */
-export const BULK_GIROS = ['abarrotes', 'verduleria', 'ferreteria']
+export const BULK_GIROS = ['abarrotes']
 
 const giros = (me: Me) => [me.business.giro, ...(me.business.giros ?? [])].filter(Boolean) as string[]
 const any = (me: Me, list: string[]) => giros(me).some((g) => list.includes(g))
@@ -35,10 +32,6 @@ export function vocab(me: Me) {
   if (any(me, FIADO_GIROS)) resetItems.push('fiados')
   if (has('abarrotes')) resetItems.push('apartados')
   if (any(me, AGENDA_GIROS)) resetItems.push('citas')
-  if (food) resetItems.push('cuentas de mesa', 'pedidos y comandas')
-  if (has('ferreteria')) resetItems.push('cotizaciones')
-  if (has('papeleria')) resetItems.push('encargos')
-  if (has('banos') || has('turistico')) resetItems.push('entradas')
   return {
     food,
     fiado: any(me, FIADO_GIROS),

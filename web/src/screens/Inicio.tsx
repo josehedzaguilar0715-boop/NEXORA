@@ -210,12 +210,7 @@ function MetaDiaria({ current, avg, onClose, onSaved }: { current: number | null
 
 /** Lo que más usa cada tipo de negocio, a un toque. */
 const QUICK: Record<string, string[]> = {
-  barberia: ['caja', 'agenda', 'escanear', 'clientes'], unas: ['caja', 'agenda', 'escanear', 'clientes'],
-  restaurante: ['mesas', 'caja', 'cocina', 'pedidos'], palapa: ['mesas', 'caja', 'cocina', 'precios'], taqueria: ['caja', 'mesas', 'carne', 'menu'],
-  comedor: ['caja', 'menu', 'clientes'], banos: ['entradas', 'caja', 'escanear'], turistico: ['taquilla', 'acceso', 'caja'],
-  verduleria: ['caja', 'precios', 'pedidos', 'cierre'], abarrotes: ['caja', 'productos', 'apartados', 'clientes'],
-  ferreteria: ['caja', 'cotizaciones', 'productos', 'clientes'], papeleria: ['caja', 'encargos', 'productos', 'clientes'],
-  perfumeria: ['caja', 'productos', 'clientes', 'devoluciones'],
+  barberia: ['caja', 'agenda', 'escanear', 'clientes'], abarrotes: ['caja', 'productos', 'apartados', 'clientes'],
 }
 
 function QuickActions({ me }: { me: Me }) {
