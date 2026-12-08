@@ -356,6 +356,18 @@ function underCap(db: Db, now: Clock, p: Program, customerId: string, wanted: nu
   const today = (db.prepare("SELECT COALESCE(SUM(delta),0) n FROM loyalty_ledger WHERE customer_id = ? AND reason IN ('venta','visita','manual','escaneo') AND created_at >= ?").get(customerId, start) as { n: number }).n
   return Math.max(0, Math.min(wanted, p.daily_cap - Math.max(0, today)))
 }
+/** Extra por membresía vigente (se configura por plan en Ajustes → sellosPorMembresia). Toma el mayor entre las vigentes; 0 si no hay. */
+function membershipBonus(db: Db, now: Clock, businessId: string, customerId: string): { extra: number; plan: string } {
+  const row = db.prepare("SELECT value FROM business_settings WHERE business_id = ? AND key = 'sellosPorMembresia'").get(businessId) as { value: string } | undefined
+  if (!row) return { extra: 0, plan: '' }
+  let map: Record<string, number> = {}
+  try { map = JSON.parse(row.value) } catch { return { extra: 0, plan: '' } }
+  const t = iso(now())
+  const ms = db.prepare('SELECT m.plan_id, p.name FROM customer_memberships m JOIN membership_plans p ON p.id = m.plan_id WHERE m.business_id = ? AND m.customer_id = ? AND m.starts_at <= ? AND m.ends_at > ?').all(businessId, customerId, t, t) as { plan_id: string; name: string }[]
+  let best = { extra: 0, plan: '' }
+  for (const m of ms) { const e = map[m.plan_id] ?? 0; if (e > best.extra) best = { extra: e, plan: m.name } }
+  return best
+}
 const program = (db: Db, businessId: string) => db.prepare('SELECT * FROM loyalty_program WHERE business_id = ?').get(businessId) as Program | undefined
 const eligible = (p: Program, cu: { loyalty_enrolled: number }) => p.scope === 'todos' || !!cu.loyalty_enrolled
 
@@ -363,8 +375,9 @@ function earnForVisit(db: Db, now: Clock, businessId: string, userId: string, cu
   if (!moduleOn(db, businessId, 'fidelidad')) return 0
   const p = program(db, businessId)
   if (!p || p.earn_by !== 'visita' || !eligible(p, cu)) return 0
-  const pts = underCap(db, now, p, cu.id, p.earn_points)
-  if (pts > 0) db.prepare('INSERT INTO loyalty_ledger (id, business_id, customer_id, delta, reason, created_by, created_at) VALUES (?,?,?,?,?,?,?)').run(newId(), businessId, cu.id, pts, 'visita', userId, iso(now()))
+  const mb = p.earn_points > 0 ? membershipBonus(db, now, businessId, cu.id) : { extra: 0, plan: '' }
+  const pts = underCap(db, now, p, cu.id, p.earn_points + mb.extra)
+  if (pts > 0) db.prepare('INSERT INTO loyalty_ledger (id, business_id, customer_id, delta, reason, note, created_by, created_at) VALUES (?,?,?,?,?,?,?,?)').run(newId(), businessId, cu.id, pts, 'visita', mb.extra ? `Incluye +${mb.extra} por membresía ${mb.plan}` : null, userId, iso(now()))
   return pts
 }
 
@@ -375,8 +388,10 @@ export function earnForSale(db: Db, now: Clock, businessId: string, userId: stri
   const cu = db.prepare('SELECT id, loyalty_enrolled FROM customers WHERE id = ?').get(customerId) as { id: string; loyalty_enrolled: number }
   if (!p || p.earn_by === 'visita' || !eligible(p, cu)) return 0
   if (p.earn_by === 'monto' && !p.earn_amount) return 0
-  const pts = underCap(db, now, p, customerId, p.earn_by === 'venta' ? (total > 0 ? p.earn_points : 0) : Math.floor(total / p.earn_amount!) * p.earn_points)
-  if (pts > 0) db.prepare('INSERT INTO loyalty_ledger (id, business_id, customer_id, delta, reason, sale_id, created_by, created_at) VALUES (?,?,?,?,?,?,?,?)').run(newId(), businessId, customerId, pts, 'venta', saleId, userId, iso(now()))
+  const base = p.earn_by === 'venta' ? (total > 0 ? p.earn_points : 0) : Math.floor(total / p.earn_amount!) * p.earn_points
+  const mb = base > 0 ? membershipBonus(db, now, businessId, customerId) : { extra: 0, plan: '' }
+  const pts = underCap(db, now, p, customerId, base + mb.extra)
+  if (pts > 0) db.prepare('INSERT INTO loyalty_ledger (id, business_id, customer_id, delta, reason, sale_id, note, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)').run(newId(), businessId, customerId, pts, 'venta', saleId, mb.extra ? `Incluye +${mb.extra} por membresía ${mb.plan}` : null, userId, iso(now()))
   return pts
 }
 

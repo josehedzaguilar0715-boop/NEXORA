@@ -122,6 +122,39 @@ campaigns.post('/campaigns', requireModule('fidelidad'), ownerOnly, async (c) =>
   return c.json({ campaign: standings(db, id) }, 201)
 })
 
+/** "Juan Pérez López" -> "Juan P." para publicar sin exponer el nombre completo. */
+export const shortName = (n: string) => { const w = n.trim().split(/\s+/); return w.length < 2 ? w[0] ?? '' : `${w[0]} ${w[1]![0]!.toUpperCase()}.` }
+
+/**
+ * Avance de la rifa para publicar en estados: por cada meta, quién ya la cumplió y quién está a 1-2 sellos;
+ * y quiénes faltan para la meta más alta. Usa el saldo actual de sellos (los premios ya entregados cuentan como cumplidos).
+ */
+campaigns.get('/campaigns-progress', requireModule('fidelidad'), requirePerm('give_stamps'), (c) => {
+  const { db } = c.get('deps')
+  const u = c.get('session').user
+  const camp = activeCampaign(db, u.business_id)
+  if (!camp) return c.json({ campaign: null })
+  const st = standings(db, camp.id)
+  const prog = db.prepare('SELECT scope FROM loyalty_program WHERE business_id = ?').get(u.business_id) as { scope: string } | undefined
+  const rows = (db.prepare(`SELECT cu.id, cu.name, cu.phone, cu.loyalty_enrolled e, COALESCE((SELECT SUM(delta) FROM loyalty_ledger l WHERE l.customer_id = cu.id),0) bal
+    FROM customers cu WHERE cu.business_id = ? AND cu.active = 1`).all(u.business_id) as { id: string; name: string; phone: string | null; e: number; bal: number }[])
+    .filter((x) => prog?.scope !== 'por_persona' || x.e)
+  const delivered = new Map<number, Set<string>>()
+  for (const p of st.prizes) delivered.set(p.goal, new Set(p.standings.filter((x) => x.status === 'entregado').map((x) => x.customerId)))
+  const goals = [...new Set(st.prizes.map((p) => p.goal))].sort((a, b) => a - b)
+  const top = goals[goals.length - 1]!
+  const person = (x: { id: string; name: string; phone: string | null; bal: number }, goal: number) => ({ customerId: x.id, name: x.name, short: shortName(x.name), phone: x.phone, stamps: x.bal, missing: Math.max(0, goal - x.bal) })
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'es')
+  const levels = goals.map((g) => {
+    const prizes = st.prizes.filter((p) => p.goal === g).map((p) => ({ name: p.name, remaining: p.remaining, quantity: p.quantity }))
+    const done = rows.filter((x) => x.bal >= g || delivered.get(g)?.has(x.id)).map((x) => person(x, g)).sort((a, b) => b.stamps - a.stamps || byName(a, b))
+    const almost = rows.filter((x) => x.bal < g && g - x.bal <= 2 && x.bal > 0 && !delivered.get(g)?.has(x.id)).map((x) => person(x, g)).sort((a, b) => a.missing - b.missing || byName(a, b))
+    return { goal: g, prizes, done, almost }
+  })
+  const toFinal = rows.filter((x) => x.bal > 0 && x.bal < top && !delivered.get(top)?.has(x.id)).map((x) => person(x, top)).sort((a, b) => a.missing - b.missing || byName(a, b)).slice(0, 60)
+  return c.json({ campaign: { id: st.id, name: st.name, endsAt: st.endsAt }, finalGoal: top, levels, toFinal })
+})
+
 /** Cambiar la fecha de cierre (o quitarla). */
 campaigns.patch('/campaigns/:id', requireModule('fidelidad'), ownerOnly, async (c) => {
   const { db, now } = c.get('deps')

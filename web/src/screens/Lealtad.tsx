@@ -62,6 +62,7 @@ export function Lealtad({ me }: { me: Me }) {
         <section className="card">
           <h2>Membresías y paquetes</h2>
           <div className="table-wrap"><table className="list"><tbody>{plans.map((x) => <tr key={x.id}><td>{x.name}<br /><small className="muted">{x.kind === 'paquete' ? `${x.uses_per_period} sesiones en ${x.validity_days} días` : x.kind === 'pase' ? `pase por ${x.period}` : `${x.uses_per_period} usos por ${x.period}`}</small></td><td className="num">{mxn(x.price)}</td></tr>)}</tbody></table></div>
+          {mods.includes('fidelidad') && me.user.role === 'owner' && plans.length > 0 && <BonoMembresia plans={plans} />}
           <label>Nombre<input value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} placeholder="4 cortes al mes" /></label>
           <div className="row">
             <label>Tipo<select value={p.kind} onChange={(e) => setP({ ...p, kind: e.target.value })}><option value="periodo">Usos por periodo</option><option value="paquete">Paquete de sesiones</option><option value="pase">Pase (entradas libres)</option></select></label>
@@ -87,6 +88,7 @@ export function Lealtad({ me }: { me: Me }) {
       )}
       {mods.includes('fidelidad') && <Fidelidad me={me} />}
       {mods.includes('fidelidad') && <Rifa />}
+      {mods.includes('fidelidad') && can(me, 'give_stamps') && <RifaAvance />}
       {(msg.err || msg.ok) && <p className={msg.err ? 'error' : 'okmsg'}>{msg.err ?? msg.ok}</p>}
     </div>
   )
@@ -269,5 +271,85 @@ function MandarTarjetas({ me, onClose }: { me: Me; onClose: () => void }) {
         </tbody></table></div>
       </div>
     </div>
+  )
+}
+
+/** Sellos extra por cada cobro/visita según la membresía vigente del cliente (0 = sin extra). */
+function BonoMembresia({ plans }: { plans: any[] }) {
+  const [vals, setVals] = useState<Record<string, string>>({})
+  const [msg, setMsg] = useState<{ ok?: string; err?: string }>({})
+  useEffect(() => { void api<any>('GET', '/settings').then((r) => { const m = r.settings.sellosPorMembresia ?? {}; setVals(Object.fromEntries(Object.entries(m).map(([k, v]) => [k, String(v)]))) }).catch(() => {}) }, [])
+  const save = async () => {
+    try {
+      const m: Record<string, number> = {}
+      for (const pl of plans) { const n = Math.max(0, Math.min(20, Math.floor(Number(vals[pl.id] || 0)))); if (n > 0) m[pl.id] = n }
+      await api('PUT', '/settings', { sellosPorMembresia: m }); setMsg({ ok: 'Guardado.' })
+    } catch (e) { setMsg({ err: (e as Error).message }) }
+  }
+  return (
+    <div className="danger-zone" style={{ marginTop: 12 }}>
+      <h3>Sellos extra por membresía</h3>
+      <p className="muted small">Cuando un cliente con membresía vigente paga, gana estos sellos de más en cada cobro (respeta el tope por día). En 0 no suma nada extra.</p>
+      {plans.map((pl) => <label key={pl.id}>{pl.name}<input inputMode="numeric" value={vals[pl.id] ?? ''} placeholder="0" onChange={(e) => setVals({ ...vals, [pl.id]: e.target.value.replace(/\D/g, '') })} /></label>)}
+      <p><button className="primary" onClick={() => void save()}>Guardar sellos extra</button></p>
+      {(msg.err || msg.ok) && <p className={msg.err ? 'error' : 'okmsg'}>{msg.err ?? msg.ok}</p>}
+    </div>
+  )
+}
+
+/** Avance de la rifa para publicar en estados: quién ya cumplió cada meta, quién está por llegar y quién falta para la final. */
+function RifaAvance() {
+  const [d, setD] = useState<any>(null)
+  const [full, setFull] = useState(false)
+  const [msg, setMsg] = useState('')
+  useEffect(() => { void api<any>('GET', '/campaigns-progress').then(setD).catch((e) => setMsg(e.message)) }, [])
+  if (!d?.campaign) return msg ? <section className="card"><p className="error">{msg}</p></section> : null
+  const nm = (x: any) => (full ? x.name : x.short)
+  const line = (x: any, extra: string) => `• ${nm(x)} ${extra}`
+  const text = () => {
+    const out = [`🏆 ${d.campaign.name}`]
+    for (const l of [...d.levels].reverse()) {
+      const prize = l.prizes.map((p: any) => p.name).join(' / ')
+      if (l.done.length) out.push('', `✅ Ya llegaron a ${l.goal} sellos (${prize}):`, ...l.done.map((x: any) => line(x, `(${x.stamps})`)))
+      if (l.almost.length) out.push('', `🔥 Por llegar a ${l.goal}:`, ...l.almost.map((x: any) => line(x, `— les falta${x.missing === 1 ? '' : 'n'} ${x.missing}`)))
+    }
+    if (d.toFinal.length) out.push('', `⏳ Rumbo a los ${d.finalGoal} sellos:`, ...d.toFinal.slice(0, 15).map((x: any) => line(x, `— ${x.stamps}/${d.finalGoal}`)))
+    out.push('', '¡Cada corte, facial o membresía suma! 💈')
+    return out.join('\n')
+  }
+  const copy = async () => { try { await navigator.clipboard.writeText(text()); setMsg('Texto copiado. Pégalo en tu estado de WhatsApp.') } catch { setMsg('No se pudo copiar; selecciona el texto manualmente.') } }
+  const png = () => {
+    const lines = text().split('\n')
+    const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1920
+    const g = cv.getContext('2d')!
+    g.fillStyle = '#111'; g.fillRect(0, 0, 1080, 1920)
+    g.fillStyle = '#fff'; g.font = 'bold 44px sans-serif'
+    let y = 140
+    for (const t of lines.slice(0, 40)) { g.fillStyle = t.startsWith('🏆') ? '#f5c451' : '#fff'; g.fillText(t, 70, y, 940); y += t ? 58 : 30 }
+    const a = document.createElement('a'); a.download = 'avance-rifa.png'; a.href = cv.toDataURL('image/png'); a.click()
+  }
+  return (
+    <section className="card">
+      <h2>Avance de la rifa</h2>
+      <p className="muted small">Para publicar en tus estados y animar a más clientes. Por defecto muestra solo nombre y la inicial del apellido.</p>
+      <label style={{ fontWeight: 500, display: 'block' }}><input type="checkbox" style={{ width: 'auto', minHeight: 0, marginRight: 8 }} checked={full} onChange={(e) => setFull(e.target.checked)} />Mostrar nombre completo</label>
+      <p className="row">
+        <button className="primary" onClick={() => void copy()}>Copiar texto</button>
+        <button onClick={png}>Descargar imagen</button>
+      </p>
+      {msg && <p className="okmsg">{msg}</p>}
+      {[...d.levels].reverse().map((l: any) => (
+        <div key={l.goal} style={{ marginBottom: 12 }}>
+          <h3>Meta {l.goal} sellos · {l.prizes.map((p: any) => `${p.name} (quedan ${p.remaining})`).join(', ')}</h3>
+          <p><b>Ya cumplieron ({l.done.length}):</b> {l.done.length ? l.done.map((x: any) => nm(x)).join(', ') : <span className="muted">nadie todavía</span>}</p>
+          <p><b>Por llegar:</b> {l.almost.length ? l.almost.map((x: any) => `${nm(x)} (falta${x.missing === 1 ? '' : 'n'} ${x.missing})`).join(', ') : <span className="muted">nadie a 1 o 2 sellos</span>}</p>
+        </div>
+      ))}
+      <h3>Faltan para los {d.finalGoal} sellos</h3>
+      <div className="table-wrap"><table className="list"><tbody>
+        {d.toFinal.map((x: any) => <tr key={x.customerId}><td>{nm(x)}</td><td className="num">{x.stamps}/{d.finalGoal} · faltan {x.missing}</td></tr>)}
+        {d.toFinal.length === 0 && <tr><td className="muted">Nadie con sellos pendientes.</td></tr>}
+      </tbody></table></div>
+    </section>
   )
 }
