@@ -22,4 +22,4 @@
 ## Publicación
 | Estado | Detalle |
 |---|---|
-| Producción | Publicado con autorización del dueño (ver commit de la rama `rifa-avance-fenix`). Rollback: versión `b57caa77-3208-4a40-8fd0-ada37ca7da1b`. |
+| Producción | Publicado con autorización del dueño: versión `04866a4b-7ecf-4bd3-a0fd-a763dae69c85` (commit f491299), verificación posterior en verde. Rollback: `b57caa77-3208-4a40-8fd0-ada37ca7da1b`. |
