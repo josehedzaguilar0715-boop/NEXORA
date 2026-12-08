@@ -166,7 +166,7 @@ function Fidelidad({ me }: { me: Me }) {
 export const closeDay = (endsAt: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }) => new Date(Date.parse(endsAt) - 1).toLocaleDateString('es-MX', { ...opts, timeZone: 'America/Mexico_City' })
 const closeInput = (endsAt: string | null) => (endsAt ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date(Date.parse(endsAt) - 1)) : '')
 
-const TIE: Record<string, string> = { faciales: 'Más faciales pagados', productos: 'Más productos comprados', ninguno: 'Solo quien llegó primero' }
+const TIE: Record<string, string> = { faciales: 'Más faciales pagados (luego productos)', productos: 'Más productos comprados (luego faciales)', ninguno: 'Solo quien llegó primero' }
 const STATUS_R: Record<string, string> = { ganador: 'Gana', entregado: 'Entregado', en_espera: 'En espera' }
 
 /** Rifa de sellos: premios con cupo para los primeros que lleguen a la meta; el mismo día desempata faciales o compras. */
@@ -184,6 +184,7 @@ function Rifa() {
   return (
     <section className="card">
       <h2>Rifa de sellos</h2>
+      <ModoRifa />
       <p className="muted small">Premios para los primeros que junten cierta cantidad de sellos. Si varios llegan el mismo día, gana quien tenga más faciales o más compras, según el premio. Cada cliente gana un solo premio y al entregárselo se le descuentan los sellos.</p>
       {active ? (
         <>
@@ -200,9 +201,9 @@ function Rifa() {
               <div className="table-wrap"><table className="list"><tbody>
                 {p.standings.map((x: any, i: number) => (
                   <tr key={x.customerId}>
-                    <td>{i + 1}. <b>{x.name}</b><br /><small className="muted">llegó {new Date(x.reachedAt).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}{x.score != null ? ` · ${x.score} ${p.tiebreak === 'faciales' ? 'faciales' : 'productos'}` : ''}</small></td>
-                    <td className="num"><span className={x.status === 'ganador' ? 'pill' : 'muted'}>{STATUS_R[x.status]}</span>{' '}
-                      {x.status === 'ganador' && <button className="mini primary" onClick={async () => { if (await confirmAsk(`¿Entregar «${p.name}» a ${x.name}?`, `Se le descuentan ${p.goal} sellos.`)) void run(() => api('POST', `/campaigns/${active.id}/prizes/${p.id}/deliver`, { customerId: x.customerId }), 'Premio entregado.')() }}>Entregar</button>}
+                    <td>{i + 1}. <b>{x.name}</b><br /><small className="muted">llegó {new Date(x.reachedAt).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}{x.score != null ? ` · ${x.score} ${p.tiebreak === 'faciales' ? 'faciales' : 'productos'}${x.score2 != null ? ` · ${x.score2} ${p.tiebreak === 'faciales' ? 'productos' : 'faciales'}` : ''}` : ''}</small></td>
+                    <td className="num"><span className={x.status === 'ganador' ? 'pill' : 'muted'}>{x.status === 'ganador' && active.modo === 'puntaje' && !active.cerrada ? 'Va ganando' : STATUS_R[x.status]}</span>{' '}
+                      {x.status === 'ganador' && !(active.modo === 'puntaje' && !active.cerrada) && <button className="mini primary" onClick={async () => { if (await confirmAsk(`¿Entregar «${p.name}» a ${x.name}?`, `Se le descuentan ${p.goal} sellos.`)) void run(() => api('POST', `/campaigns/${active.id}/prizes/${p.id}/deliver`, { customerId: x.customerId }), 'Premio entregado.')() }}>Entregar</button>}
                     </td>
                   </tr>
                 ))}
@@ -300,9 +301,10 @@ function BonoMembresia({ plans }: { plans: any[] }) {
 /** Avance de la rifa para publicar en estados: quién ya cumplió cada meta, quién está por llegar y quién falta para la final. */
 function RifaAvance() {
   const [d, setD] = useState<any>(null)
+  const [rf, setRf] = useState<any>(null)
   const [full, setFull] = useState(false)
   const [msg, setMsg] = useState('')
-  useEffect(() => { void api<any>('GET', '/campaigns-progress').then(setD).catch((e) => setMsg(e.message)) }, [])
+  useEffect(() => { void api<any>('GET', '/campaigns-progress').then(setD).catch((e) => setMsg(e.message)); void api<any>('GET', '/campaigns').then((r) => setRf(r.campaigns.find((c: any) => c.active) ?? null)).catch(() => {}) }, [])
   if (!d?.campaign) return msg ? <section className="card"><p className="error">{msg}</p></section> : null
   const nm = (x: any) => (full ? x.name : x.short)
   const line = (x: any, extra: string) => `• ${nm(x)} ${extra}`
@@ -318,6 +320,27 @@ function RifaAvance() {
     return out.join('\n')
   }
   const copy = async () => { try { await navigator.clipboard.writeText(text()); setMsg('Texto copiado. Pégalo en tu estado de WhatsApp.') } catch { setMsg('No se pudo copiar; selecciona el texto manualmente.') } }
+  const short = (n: string) => { const w = n.trim().split(/\s+/); return full || w.length < 2 ? n : `${w[0]} ${w[1]![0]!.toUpperCase()}.` }
+  const MEDAL = ['🥇', '🥈', '🥉']
+  /** Anuncio público: quién ya llegó y los lugares de cada premio; al cierre, ganadores con agradecimiento. */
+  const anuncio = () => {
+    if (!rf) return ''
+    const cerrada = rf.cerrada
+    const out = [cerrada ? `🎉 ¡GANADORES DE ${rf.name.toUpperCase()}! 🎉` : `🏆 ${rf.name}: así va la carrera`]
+    let total = 0
+    for (const p of rf.prizes) {
+      const lista = p.standings.filter((x: any) => x.status !== 'en_espera')
+      const espera = p.standings.filter((x: any) => x.status === 'en_espera')
+      out.push('', `🎁 ${p.name} (${p.goal} sellos, ${p.quantity} ${p.quantity === 1 ? 'premio' : 'premios'})`)
+      if (!lista.length && !espera.length) out.push('Aún nadie llega a la meta. ¡Tú puedes ser el primero!')
+      lista.forEach((x: any, i: number) => { total++; out.push(`${MEDAL[i] ?? `${i + 1}.`} ${short(x.name)}${cerrada ? '' : ' (provisional)'}`) })
+      if (espera.length) out.push(`${cerrada ? 'También llegaron' : 'Ya llegaron a la meta'}: ${espera.map((x: any) => short(x.name)).join(', ')}`)
+    }
+    if (cerrada && total) out.push('', `Felicidades a nuestros ${total} ganadores y gracias a todos los que participaron. ¡Nos vemos en la barbería! 💈🙏`)
+    else out.push('', `Cierra el ${rf.endsAt ? new Date(Date.parse(rf.endsAt) - 1).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', timeZone: 'America/Mexico_City' }) : 'día que anunciemos'}. Más faciales y compras = mejor lugar. 💈`)
+    return out.join('\n')
+  }
+  const copiarAnuncio = async () => { try { await navigator.clipboard.writeText(anuncio()); setMsg('Anuncio copiado. Pégalo en tu estado de WhatsApp.') } catch { setMsg('No se pudo copiar.') } }
   const png = () => {
     const lines = text().split('\n')
     const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1920
@@ -336,6 +359,7 @@ function RifaAvance() {
       <p className="row">
         <button className="primary" onClick={() => void copy()}>Copiar texto</button>
         <button onClick={png}>Descargar imagen</button>
+        {rf && <button onClick={() => void copiarAnuncio()}>{rf.cerrada ? 'Copiar anuncio de ganadores' : 'Copiar lugares y ganadores'}</button>}
       </p>
       {msg && <p className="okmsg">{msg}</p>}
       {[...d.levels].reverse().map((l: any) => (
@@ -351,5 +375,25 @@ function RifaAvance() {
         {d.toFinal.length === 0 && <tr><td className="muted">Nadie con sellos pendientes.</td></tr>}
       </tbody></table></div>
     </section>
+  )
+}
+
+/** Cómo se decide quién gana: los primeros en llegar, o al cierre quien tenga más faciales/compras entre los que llegaron a la meta. */
+function ModoRifa() {
+  const [modo, setModo] = useState('llegada')
+  const [msg, setMsg] = useState('')
+  useEffect(() => { void api<any>('GET', '/settings').then((r) => setModo(r.settings.rifaModo ?? 'llegada')).catch(() => {}) }, [])
+  const set = async (v: string) => { try { await api('PUT', '/settings', { rifaModo: v }); setModo(v); setMsg('Guardado.') } catch (e) { setMsg((e as Error).message) } }
+  return (
+    <>
+      <label>¿Cómo se decide el ganador?
+        <select value={modo} onChange={(e) => void set(e.target.value)}>
+          <option value="llegada">Los primeros en llegar a la meta</option>
+          <option value="puntaje">Al cierre: quien tenga más faciales y compras (entre todos los que llegaron a la meta)</option>
+        </select>
+      </label>
+      {modo === 'puntaje' && <p className="muted small">Mientras la rifa siga abierta, el lugar es provisional: si alguien llega a la meta con más faciales o compras, pasa al frente. Los premios se entregan al cierre.</p>}
+      {msg && <p className="okmsg">{msg}</p>}
+    </>
   )
 }

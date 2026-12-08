@@ -47,4 +47,38 @@ describe('avance de la rifa y bono por membresía (Barbería Fénix)', () => {
     const cx = await s.call('POST', `/sales/${v2.json.sale?.id ?? v2.json.id}/cancel`, { token: T, body: { reason: 'prueba', authCode: '4321' } }); expect(cx.status, JSON.stringify(cx.json)).toBe(200)
     expect(await bal()).toBe(1) // se revierte lo de esa venta (base + bono)
   })
+
+  it('por puntaje: al cierre gana quien tenga más faciales/compras aunque llegue después; avisa al dueño; no entrega antes del cierre', async () => {
+    const { s, T, open } = await negocioListo()
+    s.setGiro('barberia')
+    await s.call('PUT', '/modules', { token: T, body: { active: ['fidelidad'] } })
+    await s.call('PUT', '/loyalty', { token: T, body: { unit: 'sellos', earnBy: 'venta', earnPoints: 1, scope: 'todos', dailyCap: 20 } })
+    expect((await s.call('PUT', '/settings', { token: T, body: { rifaModo: 'puntaje' } })).status).toBe(200)
+    const camp = (await s.call('POST', '/campaigns', { token: T, body: { name: 'Rifa', endDate: '2027-02-13', prizes: [{ name: 'Perfume', goal: 3, quantity: 2, tiebreak: 'faciales' }] } })).json.campaign
+    await open(0)
+    const corte = (await s.call('POST', '/services', { token: T, body: { name: 'Corte', price: 15000, durationMin: 30 } })).json.service
+    const facial = (await s.call('POST', '/services', { token: T, body: { name: 'Facial', price: 20000, durationMin: 30 } })).json.service
+    const cli = async (name: string) => (await s.call('POST', '/customers', { token: T, body: { name } })).json.customer
+    const venta = (c: any, sv: any) => s.call('POST', '/sales', { token: T, body: { id: s.uuid(), paymentMethod: 'efectivo', customerId: c.id, items: [{ serviceId: sv.id, quantity: 1 }] } })
+    const ana = await cli('Ana Pérez'), beto = await cli('Beto Gil'), caro = await cli('Caro Ruiz')
+    for (let i = 0; i < 3; i++) await venta(ana, corte) // llega primero, 0 faciales
+    for (let i = 0; i < 3; i++) await venta(beto, corte) // 0 faciales
+    for (let i = 0; i < 3; i++) await venta(caro, facial) // llega al final pero con 3 faciales
+    const avisos = (await s.call('GET', '/notifications', { token: T })).json.items.filter((n: any) => n.kind === 'rifa')
+    expect(avisos.map((n: any) => n.title)).toEqual(expect.arrayContaining(['🏆 Ana P. llegó a 3 sellos', '🏆 Caro R. llegó a 3 sellos']))
+    expect(avisos.find((n: any) => n.title.startsWith('🏆 Caro')).body).toContain('lugar 1 de 2 (provisional)')
+    // Una venta más no repite el aviso.
+    await venta(caro, facial)
+    expect((await s.call('GET', '/notifications', { token: T })).json.items.filter((n: any) => n.kind === 'rifa').length).toBe(avisos.length)
+    const st = (await s.call('GET', '/campaigns', { token: T })).json.campaigns[0]
+    expect(st.modo).toBe('puntaje'); expect(st.cerrada).toBe(false)
+    expect(st.prizes[0].standings.map((x: any) => [x.name, x.status])).toEqual([['Caro Ruiz', 'ganador'], ['Ana Pérez', 'ganador'], ['Beto Gil', 'en_espera']])
+    // Antes del cierre no se entrega.
+    const prizeId = st.prizes[0].id
+    const early = await s.call('POST', `/campaigns/${camp.id}/prizes/${prizeId}/deliver`, { token: T, body: { customerId: caro.id } })
+    expect(early.status).toBe(409); expect(early.json.error.code).toBe('rifa_abierta')
+    // Al terminar la rifa ya se puede entregar.
+    await s.call('POST', `/campaigns/${camp.id}/end`, { token: T })
+    expect((await s.call('POST', `/campaigns/${camp.id}/prizes/${prizeId}/deliver`, { token: T, body: { customerId: caro.id } })).status).toBe(200)
+  })
 })

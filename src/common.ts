@@ -5,7 +5,7 @@ import QRCode from 'qrcode'
 import { z } from 'zod'
 import { audit } from './audit.js'
 import { authorize } from './authcode.js'
-import { body, hasPerm, ownerOnly, parse, requirePerm, type C, type Env } from './context.js'
+import { body, hasPerm, ownerOnly, parse, requirePerm, type C, type Deps, type Env } from './context.js'
 import type { Db } from './db.js'
 import { activePromotions, bestPromotions } from './promotions.js'
 import { AppError, bad, clampTime, conflict, forbidden, iso, localDate, newId, notFound, type Clock } from './util.js'
@@ -257,7 +257,7 @@ common.post('/scan', async (c) => {
     db.prepare('INSERT INTO visits (id, business_id, customer_id, visit_date, at, scanned_by) VALUES (?,?,?,?,?,?)').run(newId(), u.business_id, cu.id, day, iso(t), u.id)
     result.visit = { at: iso(t) }
     const earned = earnForVisit(db, now, u.business_id, u.id, cu)
-    if (earned) result.loyaltyEarned = earned
+    if (earned) { result.loyaltyEarned = earned; runLoyaltyHooks(c.get('deps'), u.business_id, cu.id, earned) }
   }
 
   // Sello por escaneo del QR: los sellos de cada escaneo, hasta el máximo del día que puso el dueño.
@@ -270,6 +270,7 @@ common.post('/scan', async (c) => {
     const given = underCap(db, () => t, p, cu.id, p.earn_points)
     if (given > 0) db.prepare("INSERT INTO loyalty_ledger (id, business_id, customer_id, delta, reason, created_by, created_at) VALUES (?,?,?,?,'escaneo',?,?)").run(newId(), u.business_id, cu.id, given, u.id, iso(t))
     result.loyalty = loyaltyStatus(db, u.business_id, cu.id, given)
+    runLoyaltyHooks(c.get('deps'), u.business_id, cu.id, given)
   }
 
   if (d.action === 'membresia') {
@@ -346,6 +347,12 @@ common.post('/promotions/evaluate', requireModule('promociones'), async (c) => {
 // ---------- Fidelidad ----------
 
 interface Program { unit: string; earn_by: 'monto' | 'visita' | 'venta'; earn_amount: number | null; earn_points: number; scope: 'todos' | 'por_persona'; daily_cap: number | null }
+
+/** Quien quiera enterarse de sellos ganados (p. ej. la rifa) se registra aquí; evita importaciones circulares. */
+type LoyaltyHook = (deps: Deps, businessId: string, customerId: string, earned: number) => void
+const loyaltyHooks: LoyaltyHook[] = []
+export const registerLoyaltyHook = (h: LoyaltyHook) => { loyaltyHooks.push(h) }
+export const runLoyaltyHooks = (deps: Deps, businessId: string, customerId: string, earned: number) => { for (const h of loyaltyHooks) h(deps, businessId, customerId, earned) }
 
 const balanceOf = (db: Db, customerId: string) => (db.prepare('SELECT COALESCE(SUM(delta),0) p FROM loyalty_ledger WHERE customer_id = ?').get(customerId) as { p: number }).p
 
@@ -467,6 +474,7 @@ common.post('/customers/:id/stamps', requireModule('fidelidad'), requirePerm('gi
     db.prepare("INSERT INTO loyalty_ledger (id, business_id, customer_id, delta, reason, created_by, created_at) VALUES (?,?,?,?,'manual',?,?)").run(newId(), u.business_id, cu.id, given, u.id, iso(now()))
     audit(db, now, { businessId: u.business_id, userId: u.id, action: 'fidelidad.sellos_a_mano', entity: 'customer', entityId: cu.id, newValue: { pedidos: d.quantity, dados: given }, reason: d.reason })
   }
+  runLoyaltyHooks(c.get('deps'), u.business_id, cu.id, given)
   return c.json({ loyalty: loyaltyStatus(db, u.business_id, cu.id, given) })
 })
 

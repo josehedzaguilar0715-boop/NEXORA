@@ -19,6 +19,8 @@ const SETTINGS = z.object({
   /** Pedidos por teléfono: por defecto se cobran al entregar; con esto se cobran antes. */
   phoneOrdersPrepaid: z.boolean(),
   /** Sellos/puntos extra por cada cobro o visita según la membresía vigente del cliente (id del plan → extra). 0 u omitido: sin extra. */
+  /** Rifa: 'llegada' (los primeros en llegar) o 'puntaje' (al cierre, gana quien más faciales/compras tenga entre los que llegaron a la meta). */
+  rifaModo: z.enum(['llegada', 'puntaje']),
   sellosPorMembresia: z.record(z.string().max(64), z.number().int().min(0).max(20)),
 }).partial()
 export type Settings = z.infer<typeof SETTINGS>

@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { audit } from './audit.js'
 import { authorize } from './authcode.js'
-import { earnForSale, loyaltyStatus, moduleOn, reverseSalePoints } from './common.js'
+import { earnForSale, loyaltyStatus, moduleOn, reverseSalePoints, runLoyaltyHooks } from './common.js'
 import { activePromotions, bestPromotions } from './promotions.js'
 import { body, hasPerm, parse, requirePerm, type C, type Deps, type Env, type UserRow } from './context.js'
 import { consume, currentPrice, getProduct, priceFor, restore, stockOf, toMilli, type MoveCtx } from './inventory.js'
@@ -294,6 +294,7 @@ export function createSale(deps: Deps, u: UserRow, d: SaleInput, opts: { trusted
   })()
   const sale = db.prepare('SELECT * FROM sales WHERE id = ?').get(d.id) as SaleRow
   stockAlerts(deps, u.business_id, shift.branch_id, lines.filter((l) => l.productId).map((l) => l.productId!), stockOf)
+  if (d.customerId && earned > 0) runLoyaltyHooks(deps, u.business_id, d.customerId, earned)
   return { duplicate: false, sale: saleView(deps, sale), ...(d.customerId ? { loyalty: loyaltyStatus(db, u.business_id, d.customerId, earned) } : {}) }
 }
 

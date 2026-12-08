@@ -1,7 +1,8 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { audit } from './audit.js'
-import { requireModule } from './common.js'
+import { registerLoyaltyHook, requireModule } from './common.js'
+import { notify } from './notifications.js'
 import { body, ownerOnly, parse, requirePerm, type Env } from './context.js'
 import type { Db } from './db.js'
 import { bad, conflict, iso, localDate, newId, notFound } from './util.js'
@@ -53,11 +54,20 @@ function metrics(db: Db, businessId: string) {
   return { faciales: new Map(fac.map((r) => [r.c, r.n])), productos: new Map(prod.map((r) => [r.c, r.n])) }
 }
 
-export interface Standing { customerId: string; name: string; reachedAt: string; day: string; score: number | null; status: 'ganador' | 'entregado' | 'en_espera' }
+export interface Standing { customerId: string; name: string; reachedAt: string; day: string; score: number | null; score2?: number | null; status: 'ganador' | 'entregado' | 'en_espera' }
 
 /** Tabla de cada premio: quién llegó, en qué orden, y quién gana (los lugares que quedan libres). */
-export function standings(db: Db, campaignId: string) {
+/** Cómo se decide el premio: 'llegada' (los primeros; el mismo día desempata) o 'puntaje' (entre todos los que llegan a la meta antes del cierre, gana quien tenga más faciales/compras). */
+export type Modo = 'llegada' | 'puntaje'
+export const rifaModo = (db: Db, businessId: string): Modo => {
+  const r = db.prepare("SELECT value FROM business_settings WHERE business_id = ? AND key = 'rifaModo'").get(businessId) as { value: string } | undefined
+  return r && JSON.parse(r.value) === 'puntaje' ? 'puntaje' : 'llegada'
+}
+
+export function standings(db: Db, campaignId: string, at: string = new Date().toISOString()) {
   const c = db.prepare('SELECT * FROM campaigns WHERE id = ?').get(campaignId) as Campaign
+  const modo = rifaModo(db, c.business_id)
+  const cerrada = !c.active || (!!c.ends_at && c.ends_at <= at)
   const prizes = db.prepare('SELECT * FROM campaign_prizes WHERE campaign_id = ? ORDER BY goal DESC, sort').all(c.id) as Prize[]
   const p = db.prepare('SELECT scope FROM loyalty_program WHERE business_id = ?').get(c.business_id) as { scope: string } | undefined
   const customers = new Map((db.prepare('SELECT id, name, loyalty_enrolled FROM customers WHERE business_id = ? AND active = 1').all(c.business_id) as { id: string; name: string; loyalty_enrolled: number }[])
@@ -75,9 +85,12 @@ export function standings(db: Db, campaignId: string) {
       .map(([cid, g]) => {
         const at = g.get(pr.goal)!
         const score = pr.tiebreak === 'ninguno' ? null : (pr.tiebreak === 'faciales' ? m.faciales : m.productos).get(cid) ?? 0
-        return { customerId: cid, name: customers.get(cid)!, reachedAt: at, day: localDate(new Date(at)), score, status: 'en_espera' as Standing['status'] }
+        const score2 = pr.tiebreak === 'ninguno' ? null : (pr.tiebreak === 'faciales' ? m.productos : m.faciales).get(cid) ?? 0
+        return { customerId: cid, name: customers.get(cid)!, reachedAt: at, day: localDate(new Date(at)), score, score2, status: 'en_espera' as Standing['status'] }
       })
-      .sort((a, b) => (a.day !== b.day ? (a.day < b.day ? -1 : 1) : (b.score ?? 0) - (a.score ?? 0) || (a.reachedAt < b.reachedAt ? -1 : 1)))
+      .sort((a, b) => modo === 'puntaje' && pr.tiebreak !== 'ninguno'
+        ? (b.score ?? 0) - (a.score ?? 0) || (b.score2 ?? 0) - (a.score2 ?? 0) || (a.reachedAt < b.reachedAt ? -1 : 1)
+        : a.day !== b.day ? (a.day < b.day ? -1 : 1) : (b.score ?? 0) - (a.score ?? 0) || (a.reachedAt < b.reachedAt ? -1 : 1))
     let free = pr.quantity - delivered.length
     for (const w of waiting) {
       if (free > 0 && !taken.has(w.customerId)) { w.status = 'ganador'; taken.add(w.customerId); free-- }
@@ -88,7 +101,7 @@ export function standings(db: Db, campaignId: string) {
   // Se muestran en el orden en que se capturaron (no por meta).
   const order = (db.prepare('SELECT id FROM campaign_prizes WHERE campaign_id = ? ORDER BY sort').all(c.id) as { id: string }[]).map((x) => x.id)
   result.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
-  return { id: c.id, name: c.name, startsAt: c.starts_at, endsAt: c.ends_at, active: !!c.active, prizes: result }
+  return { id: c.id, name: c.name, startsAt: c.starts_at, endsAt: c.ends_at, active: !!c.active, modo, cerrada, prizes: result }
 }
 
 const activeCampaign = (db: Db, businessId: string) => db.prepare('SELECT id FROM campaigns WHERE business_id = ? AND active = 1 ORDER BY created_at DESC LIMIT 1').get(businessId) as { id: string } | undefined
@@ -104,7 +117,7 @@ const prizeSchema = z.object({ name: z.string().trim().min(2).max(100), goal: z.
 campaigns.get('/campaigns', requireModule('fidelidad'), (c) => {
   const { db } = c.get('deps')
   const rows = db.prepare('SELECT id FROM campaigns WHERE business_id = ? ORDER BY active DESC, created_at DESC LIMIT 10').all(c.get('session').user.business_id) as { id: string }[]
-  return c.json({ campaigns: rows.map((r) => standings(db, r.id)) })
+  return c.json({ campaigns: rows.map((r) => standings(db, r.id, iso(c.get('deps').now()))) })
 })
 
 campaigns.post('/campaigns', requireModule('fidelidad'), ownerOnly, async (c) => {
@@ -119,7 +132,7 @@ campaigns.post('/campaigns', requireModule('fidelidad'), ownerOnly, async (c) =>
     d.prizes.forEach((p, i) => db.prepare('INSERT INTO campaign_prizes (id, campaign_id, name, goal, quantity, tiebreak, sort) VALUES (?,?,?,?,?,?,?)').run(newId(), id, p.name, p.goal, p.quantity, p.tiebreak, i))
     audit(db, now, { businessId: u.business_id, userId: u.id, action: 'rifa.alta', entity: 'campaign', entityId: id, newValue: d })
   })()
-  return c.json({ campaign: standings(db, id) }, 201)
+  return c.json({ campaign: standings(db, id, iso(now())) }, 201)
 })
 
 /** "Juan Pérez López" -> "Juan P." para publicar sin exponer el nombre completo. */
@@ -134,7 +147,7 @@ campaigns.get('/campaigns-progress', requireModule('fidelidad'), requirePerm('gi
   const u = c.get('session').user
   const camp = activeCampaign(db, u.business_id)
   if (!camp) return c.json({ campaign: null })
-  const st = standings(db, camp.id)
+  const st = standings(db, camp.id, iso(c.get('deps').now()))
   const prog = db.prepare('SELECT scope FROM loyalty_program WHERE business_id = ?').get(u.business_id) as { scope: string } | undefined
   const rows = (db.prepare(`SELECT cu.id, cu.name, cu.phone, cu.loyalty_enrolled e, COALESCE((SELECT SUM(delta) FROM loyalty_ledger l WHERE l.customer_id = cu.id),0) bal
     FROM customers cu WHERE cu.business_id = ? AND cu.active = 1`).all(u.business_id) as { id: string; name: string; phone: string | null; e: number; bal: number }[])
@@ -183,14 +196,16 @@ campaigns.post('/campaigns/:id/prizes/:prizeId/deliver', requireModule('fidelida
   const camp = db.prepare('SELECT * FROM campaigns WHERE id = ? AND business_id = ?').get(c.req.param('id'), u.business_id) as Campaign | undefined
   if (!camp) throw notFound()
   return db.transaction(() => {
-    const st = standings(db, camp.id).prizes.find((p) => p.id === c.req.param('prizeId'))
+    const full = standings(db, camp.id, iso(now()))
+    if (full.modo === 'puntaje' && !full.cerrada) throw conflict('Los premios se entregan al cierre de la rifa: hasta entonces el lugar puede cambiar si alguien con más faciales o compras llega a la meta.', 'rifa_abierta')
+    const st = full.prizes.find((p) => p.id === c.req.param('prizeId'))
     if (!st) throw notFound('No se encontró ese premio.')
     const w = st.standings.find((s) => s.customerId === d.customerId)
     if (!w || w.status !== 'ganador') throw conflict(w?.status === 'entregado' ? 'Ya se le entregó.' : 'Este cliente no es ganador de ese premio.', 'no_ganador')
     db.prepare('INSERT INTO campaign_awards (id, campaign_id, prize_id, customer_id, delivered_by, delivered_at) VALUES (?,?,?,?,?,?)').run(newId(), camp.id, st.id, d.customerId, u.id, iso(now()))
     db.prepare("INSERT INTO loyalty_ledger (id, business_id, customer_id, delta, reason, created_by, created_at) VALUES (?,?,?,?,'rifa',?,?)").run(newId(), u.business_id, d.customerId, -st.goal, u.id, iso(now()))
     audit(db, now, { businessId: u.business_id, userId: u.id, action: 'rifa.entrega', entity: 'customer', entityId: d.customerId, newValue: { premio: st.name, sellos: st.goal } })
-    return c.json({ campaign: standings(db, camp.id) })
+    return c.json({ campaign: standings(db, camp.id, iso(now())) })
   })()
 })
 
@@ -216,4 +231,30 @@ publicCampaigns.get('/public/loyalty/:code/campaign', (c) => {
   const cu = db.prepare('SELECT id, business_id FROM customers WHERE code = ? AND active = 1').get(c.req.param('code').toUpperCase()) as { id: string; business_id: string } | undefined
   if (!cu) throw notFound()
   return c.json({ campaign: campaignForCustomer(db, cu.business_id, cu.id) })
+})
+
+/**
+ * Aviso al dueño cuando alguien llega a la meta de un premio de la rifa activa (una vez por cliente y meta).
+ * Dice en qué lugar va; con la rifa «por puntaje» el lugar es provisional hasta el cierre.
+ */
+registerLoyaltyHook((deps, businessId, customerId, earned) => {
+  if (earned <= 0) return
+  const { db, now } = deps
+  const camp = activeCampaign(db, businessId)
+  if (!camp) return
+  const after = (db.prepare('SELECT COALESCE(SUM(delta),0) p FROM loyalty_ledger WHERE customer_id = ?').get(customerId) as { p: number }).p
+  const before = after - earned
+  const goals = db.prepare('SELECT DISTINCT goal FROM campaign_prizes WHERE campaign_id = ? ORDER BY goal').all(camp.id) as { goal: number }[]
+  const crossed = goals.map((g) => g.goal).filter((g) => before < g && after >= g)
+  if (!crossed.length) return
+  const st = standings(db, camp.id, iso(now()))
+  const name = (db.prepare('SELECT name FROM customers WHERE id = ?').get(customerId) as { name: string } | undefined)?.name ?? 'Un cliente'
+  for (const g of crossed) {
+    const pr = st.prizes.filter((p) => p.goal === g)
+    const lugares = pr.map((p) => {
+      const i = p.standings.findIndex((x) => x.customerId === customerId)
+      return i < 0 ? null : `${p.name}: lugar ${i + 1} de ${p.quantity}${st.modo === 'puntaje' ? ' (provisional)' : ''}`
+    }).filter(Boolean)
+    notify(deps, businessId, { kind: 'rifa', title: `🏆 ${shortName(name)} llegó a ${g} sellos`, body: lugares.length ? lugares.join(' · ') : `Meta de ${pr.map((p) => p.name).join(' / ')}`, link: '#/lealtad', audience: ['owner'], dedupe: `rifa:${camp.id}:${customerId}:${g}` })
+  }
 })
